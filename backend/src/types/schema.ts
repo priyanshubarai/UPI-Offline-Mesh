@@ -39,6 +39,14 @@ export const TransactionSchema = z.object({
   status: z.enum(["SETTLED", "REJECTED"])
 });
 
+export const DemoSendSchema = z.object({
+    senderVpa: z.string().min(1),
+    receiverVpa: z.string().min(1),
+    amount: z.number().positive(),
+    pinHash: z.string().min(1),
+});
+
+export type DemoSend = z.infer<typeof DemoSendSchema>;
 export type Transaction = z.infer<typeof TransactionSchema>;
 export type TransactionStatus = z.infer<typeof TransactionStatusSchema>;
 export type PaymentInstruction = z.infer<typeof PaymentInstructionSchema>;
