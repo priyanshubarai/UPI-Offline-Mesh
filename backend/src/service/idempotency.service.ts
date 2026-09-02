@@ -2,18 +2,18 @@ export class IdempotencyService {
   private readonly seen: Map<string, Date> = new Map();
   private readonly ttlSeconds = 24 * 60 * 60; // 24 hours
 
-  static claim(packetHash: string) {
+  claim(packetHash: string) {
 
     //implement redis + SETNX later..
-    // const now = new Date();
-    // const prev = this.seen.get(packetHash);
+    const now = new Date();
+    const prev = this.seen.get(packetHash);
 
-    // if (prev === undefined) {
-    //   this.seen.set(packetHash, now);
-    // }
+    if (prev === undefined) {
+      this.seen.set(packetHash, now);
+    }
 
-    // return prev === undefined;
-    return true;
+    return prev === undefined;
+
   }
   
   evictExpired(): void {

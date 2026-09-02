@@ -7,5 +7,8 @@ export const accountService = {
     },
     getAccountById : (id: number) : Account => {
         return accountsRepository.findById(id);
+    },
+    getAccountByVpa : (vpa: string) : Account => {
+        return accountsRepository.findByVpa(vpa);
     }
 }   

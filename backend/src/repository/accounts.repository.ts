@@ -24,6 +24,13 @@ export const accountsRepository = {
     findAll() : Account[] {
         return accounts;
     },
+    findByVpa(vpa: string) : Account {
+        const account = accounts.find((account) => account.vpa === vpa);
+        if(!account){
+            throw new Error(`Account with vpa ${vpa} not found`);
+        }
+        return account;
+    },
     findById(id: number) : Account {
         const account = accounts.find((account) => account.id === id);
         if(!account){

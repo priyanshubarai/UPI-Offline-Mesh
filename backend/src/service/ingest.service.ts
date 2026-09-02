@@ -1,4 +1,4 @@
-import type { MeshPacket } from "../types/schema.js";
+import type { MeshPacket } from "../models/meshPacket.model.js";
 import { Crypto } from "./crypto.service.js";
 import { IdempotencyService } from "./idempotency.service.js";
 
@@ -12,33 +12,65 @@ export class IngestService {
   ) => {
     const crypto = new Crypto();
 
+    //hash ciphertext
     const packetHash = crypto.hashCipherText(packet.ciphertext);
 
     //idempotency gate (for duplicate packet storm protection)
-    if (!IdempotencyService.claim(packetHash)) {
-      return;
+    const idempotencyService = new IdempotencyService();
+    if (!idempotencyService.claim(packetHash)) {
+      return {
+        outcome: "DUPLICATE_DROPPED",
+        packetHash,
+        reason: "duplicate_packet",
+        transactionId: null
+      };
     }
 
     //decrypt (RSA decrpytion + AES decryption + authTag verification) error detection
-    const paymentInstruction = crypto.decrypt(packet.ciphertext);
-    if(!paymentInstruction){
+    let paymentInstruction;
+    try {
+      paymentInstruction = crypto.decrypt(packet.ciphertext);
+      if (!paymentInstruction) {
         console.log("No payment Instruction!");
-        return;
+        return {
+          outcome: "INVALID",
+          packetHash,
+          reason: "no_payment_instruction",
+          transactionId: null
+        };
+      }
+    } catch (error) {
+      return {
+        outcome: "INVALID",
+        packetHash,
+        reason: "decryption_failed",
+        transactionId: null
+      };
     }
 
     //Freshness Check (for replay attack protection)
     const ageSeconds = Math.floor((Date.now() - paymentInstruction.signedAt) / 1000);
     if (ageSeconds > IngestService.maxAgeSeconds) {
       console.log("Stale packet");
-      return;
+      return {
+        outcome: "INVALID",
+        packetHash,
+        reason: "stale_packet",
+        transactionId: null
+      };
     }
     if (ageSeconds < -300) {
       console.log("future dated packet");
-      return;
+      return {
+        outcome: "INVALID",
+        packetHash,
+        reason: "future_dated_packet",
+        transactionId: null
+      };
     }
 
     //settlement
-    
+
 
     return paymentInstruction;
   };

@@ -24,8 +24,8 @@ export const ingestBridgeData = async (
     const packet = MeshPacketSchema.parse(req.body.data);
     const headers = BridgeHeadersSchema.parse(req.headers);
 
-    const bridgeNodeId: any = headers["x-bridge-node-id"] || null;
-    const hopCount: number = Number(headers["x-hop-count"]) || 0;
+    const bridgeNodeId: any = headers["x-bridge-node-id"] ?? "unknown";
+    const hopCount: number = Number(headers["x-hop-count"]) ?? 0;
 
     const ingestInstance = new IngestService();
     const ingestResult = ingestInstance.ingest(packet, bridgeNodeId, hopCount);
