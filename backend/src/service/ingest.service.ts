@@ -1,6 +1,7 @@
 import type { MeshPacket } from "../models/meshPacket.model.js";
 import { Crypto } from "./crypto.service.js";
 import { IdempotencyService } from "./idempotency.service.js";
+import { SettlementService } from "./settlement.service.js";
 
 export class IngestService {
   static maxAgeSeconds = 86400;
@@ -70,8 +71,24 @@ export class IngestService {
     }
 
     //settlement
+    const settlementService = new SettlementService();
+    const transaction = settlementService.settle(paymentInstruction, packetHash, bridgeNodeId, hopCount);
 
+    if ('id' in transaction) {
+      return {
+        outcome: "SETTLED",
+        packetHash,
+        reason: null,
+        transactionId: transaction.id ?? null
+      };
+    }
 
-    return paymentInstruction;
+    // Error case - transaction has outcome, reason, etc.
+    return {
+      outcome: transaction.outcome,
+      packetHash,
+      reason: transaction.reason,
+      transactionId: null
+    };
   };
 }

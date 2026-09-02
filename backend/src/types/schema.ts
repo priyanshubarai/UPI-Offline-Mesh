@@ -27,7 +27,7 @@ export const TransactionStatusSchema = z.enum([
 ]);
 
 export const TransactionSchema = z.object({
-  id: z.number().int().positive().optional(),
+  id: z.number().int().positive(),
   packetHash: z.string().length(64), // SHA-256 hash in hex
   senderVpa: z.string().min(1),
   receiverVpa: z.string().min(1),

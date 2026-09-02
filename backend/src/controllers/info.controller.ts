@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { accountService } from "../service/accounts.service.js";
+import { AccountService } from "../service/accounts.service.js";
 
 /**
  * Get accounts information
@@ -7,7 +7,7 @@ import { accountService } from "../service/accounts.service.js";
  */
 export const getAccounts = async (req: Request, res: Response): Promise<void> => {
   try {
-    const accounts = accountService.getAllAccounts();
+    const accounts = AccountService.getAllAccounts();
     res.status(200).json({
       success: true,
       message: "Accounts retrieved successfully",

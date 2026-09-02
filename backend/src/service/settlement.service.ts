@@ -1,9 +1,13 @@
+import { randomUUID } from "crypto";
 import type { Account } from "../models/accounts.model.js";
 import { accountsRepository } from "../repository/accounts.repository.js";
-import type { PaymentInstruction } from "../types/schema.js";
-import { accountService } from "./accounts.service.js";
+import { transactionRepository } from "../repository/transaction.repository.js";
+import type { PaymentInstruction, Transaction } from "../types/schema.js";
+import { AccountService } from "./accounts.service.js";
 
 export class SettlementService {
+
+    nextId = 1;
 
     settle(paymentInstruction: PaymentInstruction, packetHash: string, bridgeNodeId: string, hopCount: number) {
 
@@ -40,7 +44,7 @@ export class SettlementService {
         }
 
         //get sender
-        const sender: Account = accountService.getAccountByVpa(senderVpa);
+        const sender: Account = AccountService.getAccountByVpa(senderVpa);
         if (!sender) {
             console.log("No sender account found");
             return {
@@ -50,9 +54,9 @@ export class SettlementService {
                 transactionId: null
             };
         }
-        
+
         //get receiver
-        const receiver: Account = accountService.getAccountByVpa(receiverVpa);
+        const receiver: Account = AccountService.getAccountByVpa(receiverVpa);
         if (!receiver) {
             console.log("No receiver account found");
             return {
@@ -66,7 +70,9 @@ export class SettlementService {
 
         //check sender balance;
         if (sender.balance < amount) {
-            console.log("Insufficient balance");
+            console.warn(
+                `Insufficient balance: ${sender.vpa} has ₹${sender.balance}, tried to send ₹${amount}`
+            );
             return {
                 outcome: "INVALID",
                 packetHash,
@@ -79,9 +85,54 @@ export class SettlementService {
         sender.balance -= amount;
         //add to receiver balance
         receiver.balance += amount;
+
         //save permanently
+        accountsRepository.save(sender);
+        accountsRepository.save(receiver);
+
         //create transaction object
+        const tx: Transaction = {
+            id: this.nextId++,
+            packetHash,
+            senderVpa: paymentInstruction.senderVpa,
+            receiverVpa: paymentInstruction.receiverVpa,
+            amount,
+            signedAt: new Date(paymentInstruction.signedAt),
+            settledAt: new Date(),
+            bridgeNodeId,
+            hopCount,
+            status: "SETTLED",
+        };
+
         //save transaction
-        
+        const savedTransaction = transactionRepository.save(tx);
+        console.log(
+            `SETTLED ₹${amount} from ${sender.vpa} to ${receiver.vpa}`
+        );
+
+        return savedTransaction;
+    }
+
+    recordRejected(
+        instruction: PaymentInstruction,
+        packetHash: string,
+        bridgeNodeId: string,
+        hopCount: number
+    ): Transaction | null {
+
+        const tx: Transaction = {
+            id: this.nextId++,
+            packetHash,
+            senderVpa: instruction.senderVpa,
+            receiverVpa: instruction.receiverVpa,
+            amount: instruction.amount,
+            signedAt: new Date(instruction.signedAt),
+            settledAt: new Date(),
+            bridgeNodeId,
+            hopCount,
+            status: "REJECTED",
+        };
+
+        return transactionRepository.save(tx);
     }
 }

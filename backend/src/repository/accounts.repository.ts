@@ -37,5 +37,10 @@ export const accountsRepository = {
             throw new Error(`Account with id ${id} not found`);
         }
         return account;
+    },
+    save(account: Account): Account {
+        // update existing account
+        return account;
     }
+    
 }
