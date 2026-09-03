@@ -12,7 +12,7 @@ export const ingestBridgeData = async (
   res: Response,
 ): Promise<void> => {
   try {
-    const { data } = await req.body.json();
+    const {data} = req.body;
     if (!data) {
       res.status(400).json({
         success: false,
