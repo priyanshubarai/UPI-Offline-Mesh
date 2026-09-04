@@ -1,26 +1,106 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #080D13;
+  --foreground: #E7EDF5;
+  --card-bg: #101821;
+  --card-border: #1D2A38;
+  --input-bg: #080E15;
+  --text-primary: #E7EDF5;
+  --text-secondary: #6F839A;
+  --text-muted: #4A5C6E;
+  --primary-blue: #3298E8;
+  --success-green: #36C275;
+  --danger-red: #EF5350;
+  --badge-4g-bg: #0D2B1F;
+  --badge-4g-text: #36C275;
+  --badge-offline-bg: #121C2A;
+  --badge-offline-text: #6F839A;
+  --step-border: #3298E8;
+  --step-bg: #0A141E;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card-bg: var(--card-bg);
+  --color-card-border: var(--card-border);
+  --color-input-bg: var(--input-bg);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-primary-blue: var(--primary-blue);
+  --color-success-green: var(--success-green);
+  --color-danger-red: var(--danger-red);
+  --color-badge-4g-bg: var(--badge-4g-bg);
+  --color-badge-4g-text: var(--badge-4g-text);
+  --color-badge-offline-bg: var(--badge-offline-bg);
+  --color-badge-offline-text: var(--badge-offline-text);
+  --color-step-border: var(--step-border);
+  --color-step-bg: var(--step-bg);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --radius-card: 12px;
+  --radius-input: 6px;
+  --radius-button: 8px;
+  --radius-badge: 9999px;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+* {
+  border-color: var(--card-border);
+}
+
+input, select, textarea {
+  background-color: var(--input-bg);
+  border-color: var(--card-border);
+  color: var(--text-primary);
+}
+
+input::placeholder, select::placeholder {
+  color: var(--text-muted);
+}
+
+input:focus, select:focus {
+  outline: none;
+  ring: 2px;
+  ring-color: var(--primary-blue);
+  ring-offset: 2px;
+  ring-offset-color: var(--background);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236F839A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  padding-right: 32px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--card-border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
