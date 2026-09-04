@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
+import { useShallow } from 'zustand/react/shallow';
 import type { Device } from '@/types/mesh';
 import type { MeshPacket } from '@/api/types';
 import type { ActivityEvent } from '@/types/activity';
@@ -213,15 +214,17 @@ export const useDevices = () => useMeshStore((state) => state.devices);
 export const usePackets = () => useMeshStore((state) => state.packets);
 export const useActivity = () => useMeshStore((state) => state.activity);
 export const useUploadedPacketIds = () => useMeshStore((state) => state.uploadedPacketIds);
-export const useMeshActions = () => useMeshStore((state) => ({
-  injectPacket: state.injectPacket,
-  movePacket: state.movePacket,
-  gossipStep: state.gossipStep,
-  resetMesh: state.resetMesh,
-  addActivity: state.addActivity,
-  clearActivity: state.clearActivity,
-  getPackets: state.getPackets,
-  getPacketCount: state.getPacketCount,
-  markPacketUploaded: state.markPacketUploaded,
-  clearUploadedPackets: state.clearUploadedPackets,
-}));
+export const useMeshActions = () => useMeshStore(
+  useShallow((state) => ({
+    injectPacket: state.injectPacket,
+    movePacket: state.movePacket,
+    gossipStep: state.gossipStep,
+    resetMesh: state.resetMesh,
+    addActivity: state.addActivity,
+    clearActivity: state.clearActivity,
+    getPackets: state.getPackets,
+    getPacketCount: state.getPacketCount,
+    markPacketUploaded: state.markPacketUploaded,
+    clearUploadedPackets: state.clearUploadedPackets,
+  }))
+);
