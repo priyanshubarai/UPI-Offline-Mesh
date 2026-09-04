@@ -4,7 +4,41 @@ import { AccountBalancesProps } from '@/types/account';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
 import { formatBalance } from '@/lib/mockData';
 
-export const AccountBalances = ({ accounts, idempotencyCacheEntries }: AccountBalancesProps) => {
+interface AccountBalancesPropsExtended extends AccountBalancesProps {
+  isLoading?: boolean;
+  error?: Error | null;
+}
+
+export const AccountBalances = ({ accounts, idempotencyCacheEntries, isLoading, error }: AccountBalancesPropsExtended) => {
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>ACCOUNT BALANCES</CardTitle>
+        </CardHeader>
+        <CardContent className="py-8 text-center">
+          <p className="text-[var(--text-muted)] text-[13px]">
+            Loading accounts...
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>ACCOUNT BALANCES</CardTitle>
+        </CardHeader>
+        <CardContent className="py-8 text-center">
+          <p className="text-[var(--danger-red)] text-[13px]">
+            Unable to load accounts: {error.message}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
   return (
     <Card>
       <CardHeader>

@@ -8,42 +8,46 @@ import { AccountBalances } from '@/components/accounts';
 import { DemoFlow } from '@/components/payment';
 import { TransactionLedger } from '@/components/transactions';
 import { ActivityLog } from '@/components/activity';
-import {
-  Device,
-  Account,
-  Transaction,
-  ActivityEvent,
-  PaymentForm,
-} from '@/types';
-import {
-  initialDevices,
-  initialAccounts,
-  initialTransactions,
-  initialActivityEvents,
-  initialPaymentForm,
-  formatTimestamp,
-  GOSSIP_PATH,
-} from '@/lib/mockData';
+import { PaymentForm } from '@/types';
+import { initialPaymentForm, GOSSIP_PATH } from '@/lib/mockData';
+import { useDevices, useActivity, useMeshActions, useMeshStore } from '@/lib/store/meshStore';
+import { useAccounts, useTransactions } from '@/lib/query/hooks';
+import { useSendDemoPayment, useIngestPacket } from '@/lib/query/hooks';
 
 export default function Dashboard() {
-  const [devices, setDevices] = useState<Device[]>(initialDevices);
-  const [accounts] = useState<Account[]>(initialAccounts);
-  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
-  const [activityEvents, setActivityEvents] = useState<ActivityEvent[]>(initialActivityEvents);
   const [paymentForm, setPaymentForm] = useState<PaymentForm>(initialPaymentForm);
   const [isGossipRunning, setIsGossipRunning] = useState(false);
-  const [isBridgeUploading, setIsBridgeUploading] = useState(false);
-  const [nextTransactionId, setNextTransactionId] = useState(1);
 
-  const addActivityEvent = useCallback((message: string) => {
-    setActivityEvents((prev) => [...prev, { timestamp: formatTimestamp(), message }]);
-  }, []);
+  const devices = useDevices();
+  const activity = useActivity();
+  const { gossipRound, resetMesh, addActivity } = useMeshActions();
 
-  const updateDevicePacketCount = useCallback((deviceName: string, count: number) => {
-    setDevices((prev) =>
-      prev.map((d) => (d.name === deviceName ? { ...d, packetCount: count } : d))
-    );
-  }, []);
+  const { data: backendAccounts, isLoading: accountsLoading, error: accountsError } = useAccounts();
+  const { data: backendTransactions, isLoading: transactionsLoading, error: transactionsError } = useTransactions();
+
+  const accounts = (backendAccounts || []).map((acc) => ({
+    vpa: acc.vpa,
+    holder: acc.name,
+    balance: acc.balance,
+  }));
+
+  const transactions = (backendTransactions || []).map((tx) => ({
+    id: tx.id,
+    senderVpa: tx.senderVpa,
+    receiverVpa: tx.receiverVpa,
+    amount: tx.amount,
+    status: tx.status as 'SETTLED' | 'REJECTED' | 'DUPLICATE' | 'INVALID' | 'PENDING',
+    bridgeNodeId: tx.bridgeNodeId,
+    hopCount: tx.hopCount,
+    settledAt: tx.settledAt,
+  }));
+
+  const sendDemoPaymentMutation = useSendDemoPayment();
+  const ingestPacketMutation = useIngestPacket();
+
+  const isInjecting = sendDemoPaymentMutation.isPending;
+  const isUploading = ingestPacketMutation.isPending;
+  const isDisabled = isGossipRunning || isInjecting || isUploading;
 
   const handleFormChange = useCallback((field: keyof PaymentForm, value: string) => {
     setPaymentForm((prev) => ({ ...prev, [field]: value }));
@@ -53,84 +57,44 @@ export default function Dashboard() {
     const amount = parseFloat(paymentForm.amount);
     if (isNaN(amount) || amount <= 0) return;
 
-    addActivityEvent(`Payment packet created: ${paymentForm.sender} → ${paymentForm.receiver} (₹${amount})`);
-    addActivityEvent(`Packet injected into ${paymentForm.sender}`);
+    addActivity(`Payment packet created: ${paymentForm.sender} → ${paymentForm.receiver} (₹${amount})`);
 
-    updateDevicePacketCount(paymentForm.sender, 1);
-  }, [paymentForm, addActivityEvent, updateDevicePacketCount]);
+    sendDemoPaymentMutation.mutate({
+      senderVpa: paymentForm.sender,
+      receiverVpa: paymentForm.receiver,
+      amount,
+      pinHash: paymentForm.pin,
+    });
+  }, [paymentForm, addActivity, sendDemoPaymentMutation]);
 
   const handleGossipRound = useCallback(() => {
     if (isGossipRunning) return;
-
     setIsGossipRunning(true);
-    addActivityEvent('Gossip round started');
-
-    let currentPacketCount = 0;
-    const senderDevice = devices.find((d) => d.name === paymentForm.sender);
-    if (senderDevice) {
-      currentPacketCount = senderDevice.packetCount;
-    }
-
-let step = 0;
-      const interval = setInterval(() => {
-        if (step < GOSSIP_PATH.length) {
-          const deviceName = GOSSIP_PATH[step];
-
-        if (deviceName === paymentForm.sender) {
-          addActivityEvent(`Packet forwarded to ${deviceName}`);
-          updateDevicePacketCount(deviceName, currentPacketCount + 1);
-        } else {
-          addActivityEvent(`Packet forwarded to ${deviceName}`);
-          updateDevicePacketCount(deviceName, 1);
-        }
-
-        step++;
-      } else {
-        clearInterval(interval);
-        setIsGossipRunning(false);
-        addActivityEvent('Packet reached phone-bridge');
-      }
-    }, 300);
-  }, [isGossipRunning, paymentForm.sender, devices, addActivityEvent, updateDevicePacketCount]);
+    addActivity('Gossip round started');
+    gossipRound(paymentForm.sender);
+    
+    setTimeout(() => setIsGossipRunning(false), GOSSIP_PATH.length * 300 + 500);
+  }, [isGossipRunning, paymentForm.sender, gossipRound, addActivity]);
 
   const handleBridgeUpload = useCallback(() => {
-    if (isBridgeUploading) return;
+    const { getPackets } = useMeshStore.getState();
+    const bridgePackets = getPackets('phone-bridge');
+    
+    if (bridgePackets.length === 0) return;
 
-    setIsBridgeUploading(true);
-    addActivityEvent('Bridge uploaded packet');
-
-    setTimeout(() => {
-      const amount = parseFloat(paymentForm.amount);
-      const newTransaction: Transaction = {
-        id: nextTransactionId,
-        senderVpa: paymentForm.sender,
-        receiverVpa: paymentForm.receiver,
-        amount,
-        status: 'SETTLED',
+    bridgePackets.forEach((packet) => {
+      ingestPacketMutation.mutate({
+        packet,
         bridgeNodeId: 'phone-bridge',
         hopCount: GOSSIP_PATH.length,
-        settledAt: formatTimestamp(),
-      };
-
-      setTransactions((prev) => [...prev, newTransaction]);
-      setNextTransactionId((prev) => prev + 1);
-
-      updateDevicePacketCount('phone-bridge', 1);
-      addActivityEvent('Payment settled successfully');
-      setIsBridgeUploading(false);
-    }, 500);
-  }, [isBridgeUploading, paymentForm, nextTransactionId, addActivityEvent, updateDevicePacketCount]);
+      });
+    });
+  }, [ingestPacketMutation]);
 
   const handleReset = useCallback(() => {
-    setDevices(initialDevices);
-    setTransactions(initialTransactions);
-    setActivityEvents(initialActivityEvents);
+    resetMesh();
     setPaymentForm(initialPaymentForm);
-    setNextTransactionId(1);
-    addActivityEvent('Mesh and cache reset');
-  }, [addActivityEvent]);
-
-  const isDisabled = isGossipRunning || isBridgeUploading;
+  }, [resetMesh]);
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] px-8 py-6 md:px-[32px] md:py-[24px]">
@@ -161,20 +125,29 @@ let step = 0;
           onReset={handleReset}
           disabled={isDisabled}
           isGossipRunning={isGossipRunning}
-          isBridgeUploading={isBridgeUploading}
+          isBridgeUploading={isUploading}
         />
 
         {/* Two Column Area */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <MeshDevices devices={devices} />
-          <AccountBalances accounts={accounts} idempotencyCacheEntries={transactions.length} />
+          <AccountBalances
+            accounts={accounts || []}
+            idempotencyCacheEntries={transactions?.length || 0}
+            isLoading={accountsLoading}
+            error={accountsError as Error | null}
+          />
         </div>
 
         {/* Transaction Ledger */}
-        <TransactionLedger transactions={transactions} />
+        <TransactionLedger
+          transactions={transactions || []}
+          isLoading={transactionsLoading}
+          error={transactionsError as Error | null}
+        />
 
         {/* Activity Log */}
-        <ActivityLog events={activityEvents} />
+        <ActivityLog events={activity} />
       </div>
     </div>
   );

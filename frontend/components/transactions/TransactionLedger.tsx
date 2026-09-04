@@ -5,6 +5,11 @@ import { Card, CardHeader, CardTitle, CardContent, Badge } from '@/components/ui
 import { BadgeVariant } from '@/components/ui/Badge';
 import { formatBalance } from '@/lib/mockData';
 
+interface TransactionLedgerPropsExtended extends TransactionLedgerProps {
+  isLoading?: boolean;
+  error?: Error | null;
+}
+
 const statusBadgeMap: Record<TransactionStatus, BadgeVariant> = {
   SETTLED: 'success',
   REJECTED: 'rejected',
@@ -21,7 +26,37 @@ const statusLabels: Record<TransactionStatus, string> = {
   PENDING: 'PENDING',
 };
 
-export const TransactionLedger = ({ transactions }: TransactionLedgerProps) => {
+export const TransactionLedger = ({ transactions, isLoading, error }: TransactionLedgerPropsExtended) => {
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>TRANSACTION LEDGER</CardTitle>
+        </CardHeader>
+        <CardContent className="py-8 text-center">
+          <p className="text-[var(--text-muted)] text-[13px]">
+            Loading transactions...
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>TRANSACTION LEDGER</CardTitle>
+        </CardHeader>
+        <CardContent className="py-8 text-center">
+          <p className="text-[var(--danger-red)] text-[13px]">
+            Unable to load transactions: {error.message}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (transactions.length === 0) {
     return (
       <Card>
