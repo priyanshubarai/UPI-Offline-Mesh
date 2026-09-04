@@ -10,17 +10,27 @@ import { TransactionLedger } from '@/components/transactions';
 import { ActivityLog } from '@/components/activity';
 import { PaymentForm } from '@/types';
 import { initialPaymentForm, GOSSIP_PATH } from '@/lib/mockData';
-import { useDevices, useActivity, useMeshActions, useMeshStore } from '@/lib/store/meshStore';
+import { hashPin } from '@/lib/utils/crypto';
+import { useDevices, useActivity, useMeshActions, useMeshStore, useUploadedPacketIds } from '@/lib/store/meshStore';
 import { useAccounts, useTransactions } from '@/lib/query/hooks';
 import { useSendDemoPayment, useIngestPacket } from '@/lib/query/hooks';
+
+export type PaymentStage = 'compose' | 'inject' | 'gossip' | 'bridge' | 'settled';
 
 export default function Dashboard() {
   const [paymentForm, setPaymentForm] = useState<PaymentForm>(initialPaymentForm);
   const [isGossipRunning, setIsGossipRunning] = useState(false);
+  const [stage, setStage] = useState<PaymentStage>('compose');
 
   const devices = useDevices();
   const activity = useActivity();
-  const { gossipRound, resetMesh, addActivity } = useMeshActions();
+  const uploadedPacketIds = useUploadedPacketIds();
+  const { 
+    resetMesh, 
+    addActivity, 
+    markPacketUploaded, 
+    clearUploadedPackets 
+  } = useMeshActions();
 
   const { data: backendAccounts, isLoading: accountsLoading, error: accountsError } = useAccounts();
   const { data: backendTransactions, isLoading: transactionsLoading, error: transactionsError } = useTransactions();
@@ -42,8 +52,14 @@ export default function Dashboard() {
     settledAt: tx.settledAt,
   }));
 
-  const sendDemoPaymentMutation = useSendDemoPayment();
-  const ingestPacketMutation = useIngestPacket();
+  const sendDemoPaymentMutation = useSendDemoPayment({
+    onSuccess: () => setStage('gossip'),
+    onError: () => setStage('compose'),
+  });
+  const ingestPacketMutation = useIngestPacket({
+    onSuccess: () => setStage('settled'),
+    onError: () => setStage('bridge'),
+  });
 
   const isInjecting = sendDemoPaymentMutation.isPending;
   const isUploading = ingestPacketMutation.isPending;
@@ -53,48 +69,71 @@ export default function Dashboard() {
     setPaymentForm((prev) => ({ ...prev, [field]: value }));
   }, []);
 
-  const handleInject = useCallback(() => {
+  const handleInject = useCallback(async () => {
     const amount = parseFloat(paymentForm.amount);
     if (isNaN(amount) || amount <= 0) return;
 
+    const pinHash = await hashPin(paymentForm.pin);
+
     addActivity(`Payment packet created: ${paymentForm.sender} → ${paymentForm.receiver} (₹${amount})`);
+
+    setStage('inject');
 
     sendDemoPaymentMutation.mutate({
       senderVpa: paymentForm.sender,
       receiverVpa: paymentForm.receiver,
       amount,
-      pinHash: paymentForm.pin,
+      pinHash,
     });
   }, [paymentForm, addActivity, sendDemoPaymentMutation]);
 
   const handleGossipRound = useCallback(() => {
     if (isGossipRunning) return;
     setIsGossipRunning(true);
+    setStage('gossip');
     addActivity('Gossip round started');
-    gossipRound(paymentForm.sender);
-    
-    setTimeout(() => setIsGossipRunning(false), GOSSIP_PATH.length * 300 + 500);
-  }, [isGossipRunning, paymentForm.sender, gossipRound, addActivity]);
+
+    const runStep = () => {
+      const hasMore = useMeshStore.getState().gossipStep();
+      if (hasMore && isGossipRunning) {
+        setTimeout(runStep, 300);
+      } else {
+        setIsGossipRunning(false);
+        if (hasMore === false) {
+          setStage('bridge');
+        }
+      }
+    };
+
+    runStep();
+  }, [isGossipRunning, addActivity]);
 
   const handleBridgeUpload = useCallback(() => {
     const { getPackets } = useMeshStore.getState();
     const bridgePackets = getPackets('phone-bridge');
     
-    if (bridgePackets.length === 0) return;
+    const newPackets = bridgePackets.filter((p) => !uploadedPacketIds.includes(p.packetId));
+    
+    if (newPackets.length === 0) return;
 
-    bridgePackets.forEach((packet) => {
+    setStage('bridge');
+
+    newPackets.forEach((packet) => {
       ingestPacketMutation.mutate({
         packet,
         bridgeNodeId: 'phone-bridge',
-        hopCount: GOSSIP_PATH.length,
+        hopCount: GOSSIP_PATH.length - 1,
       });
+      markPacketUploaded(packet.packetId);
     });
-  }, [ingestPacketMutation]);
+  }, [ingestPacketMutation, uploadedPacketIds, markPacketUploaded]);
 
   const handleReset = useCallback(() => {
     resetMesh();
+    clearUploadedPackets();
     setPaymentForm(initialPaymentForm);
-  }, [resetMesh]);
+    setStage('compose');
+  }, [resetMesh, clearUploadedPackets]);
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] px-8 py-6 md:px-[32px] md:py-[24px]">
@@ -126,6 +165,7 @@ export default function Dashboard() {
           disabled={isDisabled}
           isGossipRunning={isGossipRunning}
           isBridgeUploading={isUploading}
+          stage={stage}
         />
 
         {/* Two Column Area */}
@@ -133,7 +173,6 @@ export default function Dashboard() {
           <MeshDevices devices={devices} />
           <AccountBalances
             accounts={accounts || []}
-            idempotencyCacheEntries={transactions?.length || 0}
             isLoading={accountsLoading}
             error={accountsError as Error | null}
           />

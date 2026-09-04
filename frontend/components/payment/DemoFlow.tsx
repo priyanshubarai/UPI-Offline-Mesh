@@ -4,6 +4,7 @@ import { PaymentForm } from '@/types/payment';
 import { Button, Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
 import { PaymentComposer } from './PaymentComposer';
 import { FlowStep } from './FlowStep';
+import { PaymentStage } from '@/app/page';
 
 interface DemoFlowProps {
   form: PaymentForm;
@@ -15,6 +16,7 @@ interface DemoFlowProps {
   disabled?: boolean;
   isGossipRunning?: boolean;
   isBridgeUploading?: boolean;
+  stage: PaymentStage;
 }
 
 export const DemoFlow = ({
@@ -27,7 +29,17 @@ export const DemoFlow = ({
   disabled,
   isGossipRunning,
   isBridgeUploading,
+  stage,
 }: DemoFlowProps) => {
+  const getStatus = (stepStage: PaymentStage): 'completed' | 'active' | 'pending' => {
+    const stageOrder: PaymentStage[] = ['compose', 'inject', 'gossip', 'bridge', 'settled'];
+    const currentIndex = stageOrder.indexOf(stage);
+    const stepIndex = stageOrder.indexOf(stepStage);
+    if (stepIndex < currentIndex) return 'completed';
+    if (stepIndex === currentIndex) return 'active';
+    return 'pending';
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -39,6 +51,7 @@ export const DemoFlow = ({
           title="Compose payment"
           buttonDisabled={disabled}
           stepIndicatorSize="lg"
+          status={getStatus('compose')}
         >
           <PaymentComposer form={form} onChange={onFormChange} onSubmit={onInject} disabled={disabled} />
         </FlowStep>
@@ -52,6 +65,7 @@ export const DemoFlow = ({
           onButtonClick={onGossipRound}
           buttonDisabled={disabled || isGossipRunning}
           explanation="packets hop device-to-device, TTL decrements per hop"
+          status={getStatus('inject')}
         />
 
         <FlowStep
@@ -63,6 +77,14 @@ export const DemoFlow = ({
           onButtonClick={onBridgeUpload}
           buttonDisabled={disabled || isBridgeUploading}
           explanation="parallel uploads — exercises idempotency"
+          status={getStatus('bridge')}
+        />
+
+        <FlowStep
+          step={4}
+          title="Settled"
+          buttonDisabled={disabled}
+          status={getStatus('settled')}
         />
 
         <Button

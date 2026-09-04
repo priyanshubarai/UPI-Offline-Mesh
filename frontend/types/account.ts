@@ -6,5 +6,4 @@ export interface Account {
 
 export interface AccountBalancesProps {
   accounts: Account[];
-  idempotencyCacheEntries: number;
 }

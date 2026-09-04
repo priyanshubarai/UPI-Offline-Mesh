@@ -4,7 +4,10 @@ import { useMeshActions } from '@/lib/store/meshStore';
 import { queryKeys } from '../queryKeys';
 import type { MeshPacket } from '@/api/types';
 
-export function useIngestPacket() {
+export function useIngestPacket(options?: {
+  onSuccess?: () => void;
+  onError?: () => void;
+}) {
   const queryClient = useQueryClient();
   const { addActivity } = useMeshActions();
 
@@ -15,9 +18,11 @@ export function useIngestPacket() {
       addActivity('Bridge uploaded packet');
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions });
+      options?.onSuccess?.();
     },
     onError: (error: Error) => {
       addActivity(`Bridge upload failed: ${error.message}`);
+      options?.onError?.();
     },
   });
 }

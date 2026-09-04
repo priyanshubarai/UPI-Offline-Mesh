@@ -2,6 +2,8 @@
 
 import { Button, StepIndicator } from '@/components/ui';
 
+type StepStatus = 'completed' | 'active' | 'pending';
+
 interface FlowStepProps {
   step: number;
   title: string;
@@ -13,6 +15,7 @@ interface FlowStepProps {
   onButtonClick?: () => void;
   buttonDisabled?: boolean;
   stepIndicatorSize?: 'sm' | 'md' | 'lg';
+  status?: StepStatus;
 }
 
 export const FlowStep = ({
@@ -26,12 +29,17 @@ export const FlowStep = ({
   onButtonClick,
   buttonDisabled,
   stepIndicatorSize = 'md',
+  status = 'pending',
 }: FlowStepProps) => {
+  const isCompleted = status === 'completed';
+  const isActive = status === 'active';
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 bg-[var(--step-bg)] border border-[var(--card-border)] rounded-[var(--radius-input)]">
-      <StepIndicator step={step} size={stepIndicatorSize} />
-      <span className="text-[14px] font-semibold text-[var(--text-primary)] flex-shrink-0">
+      <StepIndicator step={step} size={stepIndicatorSize} className={isCompleted ? 'text-[var(--success-green)] border-[var(--success-green)]' : isActive ? 'text-[var(--primary-blue)] border-[var(--primary-blue)]' : ''} />
+      <span className={`text-[14px] font-semibold flex-shrink-0 ${isCompleted ? 'text-[var(--success-green)]' : isActive ? 'text-[var(--primary-blue)]' : 'text-[var(--text-primary)]'}`}>
         {title}
+        {isCompleted && <span className="ml-2 text-[10px] text-[var(--success-green)]">✓</span>}
       </span>
       <div className="flex items-center gap-3 flex-shrink-0">
         {children}

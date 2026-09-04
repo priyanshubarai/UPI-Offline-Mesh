@@ -9,7 +9,7 @@ interface AccountBalancesPropsExtended extends AccountBalancesProps {
   error?: Error | null;
 }
 
-export const AccountBalances = ({ accounts, idempotencyCacheEntries, isLoading, error }: AccountBalancesPropsExtended) => {
+export const AccountBalances = ({ accounts, isLoading, error }: AccountBalancesPropsExtended) => {
   if (isLoading) {
     return (
       <Card>
@@ -76,11 +76,6 @@ export const AccountBalances = ({ accounts, idempotencyCacheEntries, isLoading, 
               ))}
             </tbody>
           </table>
-        </div>
-        <div className="px-4 py-3 border-t border-[var(--card-border)]">
-          <p className="font-mono text-[11px] text-[var(--text-muted)]">
-            idempotency cache: {idempotencyCacheEntries} entr{idempotencyCacheEntries !== 1 ? 'ies' : 'y'}
-          </p>
         </div>
       </CardContent>
     </Card>
