@@ -30,6 +30,12 @@ importers:
         specifier: ^5.0.15
         version: 5.0.15(@types/react@19.2.18)(immer@11.1.18)(react@19.2.8)
     devDependencies:
+      '@reticlehq/next':
+        specifier: 2.13.1
+        version: 2.13.1(next@16.3.4(@babel/core@7.29.7)(@types/node@20.19.43)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))
+      '@reticlehq/react':
+        specifier: 2.13.1
+        version: 2.13.1(react@19.2.8)
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.3.3
@@ -449,6 +455,32 @@ packages:
     peerDependencies:
       react: '>= 16.8'
       react-dom: '>= 16.8'
+
+  '@reticlehq/babel-plugin@2.13.1':
+    resolution: {integrity: sha512-g9EIJcSElV1CRr5mOl1RMcFSQujMhxkmlLKW7SFplH/IPWOy7tI9GZcN47qxx5hdjMooBN6/tgmQpdOoJVABhw==}
+    engines: {node: '>=20.0.0'}
+    peerDependencies:
+      '@babel/core': ^7
+
+  '@reticlehq/browser@2.13.1':
+    resolution: {integrity: sha512-hYPrXkjMjV+c5sJMQa1erBPM8rzW0no8obBdrYFw8cO71xQq/gdNRGe7QshNZiGvlr1eX7dqK5FS1Phy3GtC7Q==}
+    engines: {node: '>=20.0.0'}
+
+  '@reticlehq/core@2.13.1':
+    resolution: {integrity: sha512-fVEpaMxuBi7bR2zxtVytCYCgTYlCGlgQ8yV67tw+4oKhMtX07bZ5qB0c6UFDMUVqSC88If8UnFkk+a7VWsbdbQ==}
+    engines: {node: '>=20.0.0'}
+
+  '@reticlehq/next@2.13.1':
+    resolution: {integrity: sha512-y6aGpMi4wIPTmQm3Az3V1sNB/ood9rIShZO+K3CrofJdGeRoVInKcON5IWdStnFIIFiahHXc7k8HqTD7MwKMuQ==}
+    engines: {node: '>=20.0.0'}
+    peerDependencies:
+      next: '>=13'
+
+  '@reticlehq/react@2.13.1':
+    resolution: {integrity: sha512-vh2qnGwNWgKh0cUAwB+OL38hD/oD2S4GUpsdVmr6mE94pFyZAg4RZXVv3zUeBYPI4f+TZBCChxVu+FiXDkapIQ==}
+    engines: {node: '>=20.0.0'}
+    peerDependencies:
+      react: '>=18'
 
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
@@ -1997,6 +2029,9 @@ packages:
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
 
+  zod@3.25.76:
+    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
+
   zod@4.5.4:
     resolution: {integrity: sha512-sC95tT5iHHH9gtpj6A81kh+NEaRAUFN+qlUPDUbRfOMvNf5QCBqsb3WgvnpVtK5Y+4UfA6KqufotuTvMGiTlsA==}
 
@@ -2394,6 +2429,33 @@ snapshots:
     dependencies:
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
+
+  '@reticlehq/babel-plugin@2.13.1(@babel/core@7.29.7)':
+    dependencies:
+      '@babel/core': 7.29.7
+      '@reticlehq/core': 2.13.1
+
+  '@reticlehq/browser@2.13.1':
+    dependencies:
+      '@reticlehq/core': 2.13.1
+
+  '@reticlehq/core@2.13.1':
+    dependencies:
+      zod: 3.25.76
+
+  '@reticlehq/next@2.13.1(next@16.3.4(@babel/core@7.29.7)(@types/node@20.19.43)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))':
+    dependencies:
+      '@babel/core': 7.29.7
+      '@reticlehq/babel-plugin': 2.13.1(@babel/core@7.29.7)
+      next: 16.3.4(@babel/core@7.29.7)(@types/node@20.19.43)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@reticlehq/react@2.13.1(react@19.2.8)':
+    dependencies:
+      '@reticlehq/browser': 2.13.1
+      '@reticlehq/core': 2.13.1
+      react: 19.2.8
 
   '@rtsao/scc@1.1.0': {}
 
@@ -4204,6 +4266,8 @@ snapshots:
   zod-validation-error@4.0.2(zod@4.5.4):
     dependencies:
       zod: 4.5.4
+
+  zod@3.25.76: {}
 
   zod@4.5.4: {}
 
