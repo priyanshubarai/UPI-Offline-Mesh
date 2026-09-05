@@ -6,15 +6,11 @@ export interface PaymentForm {
 }
 
 export const SENDER_OPTIONS = [
-  { value: 'alice@demo', label: 'alice@demo' },
-  { value: 'bob@demo', label: 'bob@demo' },
-  { value: 'carol@demo', label: 'carol@demo' },
-  { value: 'dave@demo', label: 'dave@demo' },
+  { value: 'alice@upi', label: 'alice@upi' },
+  { value: 'bob@upi', label: 'bob@upi' },
 ] as const;
 
 export const RECEIVER_OPTIONS = [
-  { value: 'alice@demo', label: 'alice@demo' },
-  { value: 'bob@demo', label: 'bob@demo' },
-  { value: 'carol@demo', label: 'carol@demo' },
-  { value: 'dave@demo', label: 'dave@demo' },
+  { value: 'alice@upi', label: 'alice@upi' },
+  { value: 'bob@upi', label: 'bob@upi' },
 ] as const;

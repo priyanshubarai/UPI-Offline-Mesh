@@ -1,50 +1,125 @@
 {
   "counts": {
-    "calls": 0,
-    "verdicts": 0,
-    "passed": 0,
-    "failed": 0,
-    "unknown": 0,
+    "calls": 96,
+    "verdicts": 45,
+    "passed": 22,
+    "failed": 11,
+    "unknown": 12,
     "refusals": 0,
     "marks": 0,
-    "sessions": 1,
-    "tokensReturned": 0,
-    "drivingMs": 0
+    "sessions": 10,
+    "tokensReturned": 67911,
+    "drivingMs": 121712
   },
   "days": [
     {
       "date": "2026-09-04",
       "counts": {
-        "calls": 0,
+        "calls": 6,
         "verdicts": 0,
         "passed": 0,
         "failed": 0,
         "unknown": 0,
         "refusals": 0,
         "marks": 0,
-        "sessions": 1,
-        "tokensReturned": 0,
-        "drivingMs": 0
+        "sessions": 3,
+        "tokensReturned": 6511,
+        "drivingMs": 13728
+      }
+    },
+    {
+      "date": "2026-09-05",
+      "counts": {
+        "calls": 90,
+        "verdicts": 45,
+        "passed": 22,
+        "failed": 11,
+        "unknown": 12,
+        "refusals": 0,
+        "marks": 0,
+        "sessions": 7,
+        "tokensReturned": 61400,
+        "drivingMs": 107984
       }
     }
   ],
   "records": {
     "longestRunMs": 0,
-    "bestVerdictDay": 0,
-    "bestDefectDay": 0,
-    "streakDays": 1,
-    "bestStreakDays": 1
+    "bestVerdictDay": 45,
+    "bestDefectDay": 11,
+    "streakDays": 2,
+    "bestStreakDays": 2
   },
   "savings": {
     "tokens": {
-      "value": 0,
+      "value": 4089,
       "basis": "vs an agent reading the app through screenshots"
     },
     "minutes": {
-      "value": 0,
+      "value": 44,
       "basis": "vs one re-prompt cycle per defect caught"
     }
   },
   "since": 1788540036855,
-  "defects": []
+  "defects": [
+    {
+      "at": 1788586625539,
+      "title": "Inject into Mesh",
+      "detail": "no network call matched {\"kind\":\"net\",\"method\":\"POST\",\"urlContains\":\"/api/demo/send\"}",
+      "source": "components/ui/Button.tsx:41"
+    },
+    {
+      "at": 1788586596658,
+      "title": "Inject into Mesh",
+      "detail": "no network call matched {\"kind\":\"net\",\"method\":\"POST\",\"urlContains\":\"/api/demo/send\"}",
+      "source": "components/ui/Button.tsx:41"
+    },
+    {
+      "at": 1788586459309,
+      "title": "Run Gossip Round",
+      "detail": "state path 'packets.phone-bridge.length' not found in store 'mesh'",
+      "source": "components/ui/Button.tsx:41"
+    },
+    {
+      "at": 1788586285455,
+      "title": "Run Gossip Round",
+      "detail": "state path 'packets.phone-bridge.length' not found in store 'mesh'",
+      "source": "components/ui/Button.tsx:41"
+    },
+    {
+      "at": 1788586199615,
+      "title": "Bridges Upload to Backend",
+      "detail": "no network call matched {\"kind\":\"net\",\"method\":\"POST\",\"urlContains\":\"/api/bridge/ingest\"}",
+      "source": "components/ui/Button.tsx:41"
+    },
+    {
+      "at": 1788548938036,
+      "title": "Inject into Mesh",
+      "detail": "no network call matched {\"kind\":\"net\",\"method\":\"POST\",\"urlContains\":\"/api/demo/send\"}",
+      "source": "components/ui/Button.tsx:41"
+    },
+    {
+      "at": 1788548818605,
+      "title": "Inject into Mesh",
+      "detail": "no network call matched {\"kind\":\"net\",\"method\":\"POST\",\"urlContains\":\"/api/demo/send\"}",
+      "source": "components/ui/Button.tsx:41"
+    },
+    {
+      "at": 1788548536762,
+      "title": "Bridges Upload to Backend",
+      "detail": "channels disagree about this action (ui-advanced-request-failed) even though the assertion passed"
+    },
+    {
+      "at": 1788548282825,
+      "title": "Run Gossip Round",
+      "detail": "state path 'packets.phone-bridge.length' not found in store 'mesh'",
+      "source": "components/ui/Button.tsx:41"
+    },
+    {
+      "at": 1788547938994,
+      "title": "Bridges Upload to Backend",
+      "detail": "no network call matched {\"kind\":\"net\",\"method\":\"POST\",\"urlContains\":\"/api/bridge/ingest\"}",
+      "source": "components/ui/Button.tsx:41"
+    }
+  ]
 }

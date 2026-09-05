@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "1788547938985-e18",
+  "createdAt": 1788547938985,
+  "origin": "failed-assert",
+  "expected": "net",
+  "observed": "no request to /api/bridge/ingest",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "e18",
+        "source": {
+          "file": "components/ui/Button.tsx",
+          "line": 41,
+          "column": 6
+        }
+      },
+      "action": "click"
+    }
+  ]
+}

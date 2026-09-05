@@ -1,4 +1,3 @@
-import { randomUUID } from "crypto";
 import type { Account } from "../models/accounts.model.js";
 import { accountsRepository } from "../repository/accounts.repository.js";
 import { transactionRepository } from "../repository/transaction.repository.js";

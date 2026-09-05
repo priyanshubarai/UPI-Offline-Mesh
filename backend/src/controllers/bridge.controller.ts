@@ -1,5 +1,4 @@
 import type { Request, Response } from "express";
-import type { MeshPacket } from "../types/schema.js";
 import { BridgeHeadersSchema, MeshPacketSchema } from "../types/schema.js";
 import { IngestService } from "../service/ingest.service.js";
 
@@ -24,8 +23,8 @@ export const ingestBridgeData = async (
     const packet = MeshPacketSchema.parse(req.body.data);
     const headers = BridgeHeadersSchema.parse(req.headers);
 
-    const bridgeNodeId: any = headers["x-bridge-node-id"] ?? "unknown";
-    const hopCount: number = Number(headers["x-hop-count"]) ?? 0;
+    const bridgeNodeId = headers["x-bridge-node-id"];
+    const hopCount = headers["x-hop-count"];
 
     const ingestInstance = new IngestService();
     const ingestResult = ingestInstance.ingest(packet, bridgeNodeId, hopCount);

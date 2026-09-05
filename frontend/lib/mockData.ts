@@ -13,10 +13,8 @@ export const initialDevices: Device[] = [
 ];
 
 export const initialAccounts: Account[] = [
-  { vpa: 'alice@demo', holder: 'Alice', balance: 5000.00 },
-  { vpa: 'bob@demo', holder: 'Bob', balance: 1000.00 },
-  { vpa: 'carol@demo', holder: 'Carol', balance: 2500.00 },
-  { vpa: 'dave@demo', holder: 'Dave', balance: 500.00 },
+  { vpa: 'alice@upi', holder: 'Alice', balance: 5000.00 },
+  { vpa: 'bob@upi', holder: 'Bob', balance: 1000.00 },
 ];
 
 export const initialTransactions: Transaction[] = [];
@@ -24,8 +22,8 @@ export const initialTransactions: Transaction[] = [];
 export const initialActivityEvents: ActivityEvent[] = [];
 
 export const initialPaymentForm: PaymentForm = {
-  sender: 'alice@demo',
-  receiver: 'bob@demo',
+  sender: 'alice@upi',
+  receiver: 'bob@upi',
   amount: '500',
   pin: '1234',
 };

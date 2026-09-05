@@ -1,6 +1,6 @@
 import type { Transaction } from "../types/schema.js";
 
-let transactions: Transaction[] = [];
+const transactions: Transaction[] = [];
 let nextId = 1;
 
 export const transactionRepository = {

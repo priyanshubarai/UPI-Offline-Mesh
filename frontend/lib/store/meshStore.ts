@@ -200,9 +200,6 @@ export const useMeshStore = create<MeshState>()(
         name: 'upi-mesh-storage',
         partialize: (state) => ({
           devices: state.devices,
-          packets: state.packets,
-          activity: state.activity,
-          uploadedPacketIds: state.uploadedPacketIds,
         }),
       }
     ),

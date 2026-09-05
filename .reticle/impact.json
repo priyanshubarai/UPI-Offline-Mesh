@@ -1,0 +1,50 @@
+{
+  "counts": {
+    "calls": 3,
+    "verdicts": 0,
+    "passed": 0,
+    "failed": 0,
+    "unknown": 0,
+    "refusals": 0,
+    "marks": 0,
+    "sessions": 1,
+    "tokensReturned": 461,
+    "drivingMs": 9192
+  },
+  "days": [
+    {
+      "date": "2026-09-05",
+      "counts": {
+        "calls": 3,
+        "verdicts": 0,
+        "passed": 0,
+        "failed": 0,
+        "unknown": 0,
+        "refusals": 0,
+        "marks": 0,
+        "sessions": 1,
+        "tokensReturned": 461,
+        "drivingMs": 9192
+      }
+    }
+  ],
+  "records": {
+    "longestRunMs": 0,
+    "bestVerdictDay": 0,
+    "bestDefectDay": 0,
+    "streakDays": 1,
+    "bestStreakDays": 1
+  },
+  "savings": {
+    "tokens": {
+      "value": 0,
+      "basis": "vs an agent reading the app through screenshots"
+    },
+    "minutes": {
+      "value": 0,
+      "basis": "vs one re-prompt cycle per defect caught"
+    }
+  },
+  "since": 1788585760120,
+  "defects": []
+}

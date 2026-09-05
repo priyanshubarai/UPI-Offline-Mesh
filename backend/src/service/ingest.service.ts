@@ -40,7 +40,7 @@ export class IngestService {
           transactionId: null
         };
       }
-    } catch (error) {
+    } catch {
       return {
         outcome: "INVALID",
         packetHash,

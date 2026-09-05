@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "1788548282810-e17",
+  "createdAt": 1788548282810,
+  "origin": "failed-assert",
+  "expected": "state mesh",
+  "observed": "state path 'packets.phone-bridge.length' not found in store 'mesh'",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "e17",
+        "source": {
+          "file": "components/ui/Button.tsx",
+          "line": 41,
+          "column": 6
+        }
+      },
+      "action": "click"
+    }
+  ]
+}

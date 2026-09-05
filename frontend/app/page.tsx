@@ -22,6 +22,8 @@ export default function Dashboard() {
   const [isGossipRunning, setIsGossipRunning] = useState(false);
   const [stage, setStage] = useState<PaymentStage>('compose');
 
+  const [injectLock, setInjectLock] = useState(false);
+
   const devices = useDevices();
   const activity = useActivity();
   const uploadedPacketIds = useUploadedPacketIds();
@@ -63,29 +65,36 @@ export default function Dashboard() {
 
   const isInjecting = sendDemoPaymentMutation.isPending;
   const isUploading = ingestPacketMutation.isPending;
-  const isDisabled = isGossipRunning || isInjecting || isUploading;
+  const isDisabled = isGossipRunning || isInjecting || isUploading || injectLock;
 
   const handleFormChange = useCallback((field: keyof PaymentForm, value: string) => {
     setPaymentForm((prev) => ({ ...prev, [field]: value }));
   }, []);
 
   const handleInject = useCallback(async () => {
-    const amount = parseFloat(paymentForm.amount);
-    if (isNaN(amount) || amount <= 0) return;
+    if (injectLock) return;
+    setInjectLock(true);
 
-    const pinHash = await hashPin(paymentForm.pin);
+    try {
+      const amount = parseFloat(paymentForm.amount);
+      if (isNaN(amount) || amount <= 0) return;
 
-    addActivity(`Payment packet created: ${paymentForm.sender} → ${paymentForm.receiver} (₹${amount})`);
+      const pinHash = await hashPin(paymentForm.pin);
 
-    setStage('inject');
+      addActivity(`Payment packet created: ${paymentForm.sender} → ${paymentForm.receiver} (₹${amount})`);
 
-    sendDemoPaymentMutation.mutate({
-      senderVpa: paymentForm.sender,
-      receiverVpa: paymentForm.receiver,
-      amount,
-      pinHash,
-    });
-  }, [paymentForm, addActivity, sendDemoPaymentMutation]);
+      setStage('inject');
+
+      sendDemoPaymentMutation.mutate({
+        senderVpa: paymentForm.sender,
+        receiverVpa: paymentForm.receiver,
+        amount,
+        pinHash,
+      });
+    } finally {
+      setInjectLock(false);
+    }
+  }, [paymentForm, addActivity, sendDemoPaymentMutation, injectLock]);
 
   const handleGossipRound = useCallback(() => {
     if (isGossipRunning) return;
