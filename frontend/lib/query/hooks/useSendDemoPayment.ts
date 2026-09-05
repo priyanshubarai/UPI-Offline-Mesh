@@ -11,8 +11,8 @@ export function useSendDemoPayment(options?: {
   return useMutation({
     mutationFn: sendDemoPayment,
     onSuccess: (packet) => {
-      injectPacket('phone-alice', packet);
-      addActivity(`Packet injected into phone-alice`);
+      injectPacket('alice', packet);
+      addActivity(`Packet injected into alice`);
       options?.onSuccess?.();
     },
     onError: (error: Error) => {

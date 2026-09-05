@@ -25,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{process.env.NODE_ENV === 'development' ? <ReticleDev /> : null}
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>{process.env.NODE_ENV === 'development' ? <ReticleDev /> : null}
         <Providers>{children}</Providers>
       </body>
     </html>

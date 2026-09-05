@@ -34,6 +34,7 @@ const migrate = (persistedState: unknown, version: number) => {
       ...(persisted ?? {}),
       devices: mergedDevices,
       topology: mergedTopology,
+      packetVisited: {},
     };
   }
   return persistedState;
@@ -43,7 +44,7 @@ interface MeshState {
   devices: Device[];
   topology: MeshTopology;
   packets: Record<string, MeshPacket[]>;
-  packetVisited: Record<string, Set<string>>;
+  packetVisited: Record<string, string[]>;
   activity: ActivityEvent[];
   uploadedPacketIds: string[];
   connectivityIntervalId: number | null;
@@ -88,7 +89,7 @@ export const useMeshStore = create<MeshState>()(
               device.packetCount = state.packets[deviceId].length;
             }
             
-            state.packetVisited[packet.packetId] = new Set([deviceId]);
+            state.packetVisited[packet.packetId] = [deviceId];
             
             state.activity.push({
               timestamp: formatTimestamp(),
@@ -130,84 +131,79 @@ export const useMeshStore = create<MeshState>()(
 
         gossipFullCycle: () => {
           const { packets, topology, packetVisited } = get();
+          const allUpdates: Array<{ deviceId: string; packet: MeshPacket }> = [];
+          const newVisited: Record<string, string[]> = {};
+          for (const [key, value] of Object.entries(packetVisited)) {
+            newVisited[key] = [...value];
+          }
           let anyMoved = false;
-          
+
           for (const [deviceId, devicePackets] of Object.entries(packets)) {
             if (devicePackets.length === 0) continue;
-            
+
             for (const packet of [...devicePackets].reverse()) {
               if (packet.ttl <= 0) continue;
-              
-              if (!packetVisited[packet.packetId]) {
-                packetVisited[packet.packetId] = new Set([deviceId]);
-              }
-              const visited = packetVisited[packet.packetId];
-              
+
+              const visited = newVisited[packet.packetId] ??= [deviceId];
               const queue: [string, number][] = [[deviceId, packet.ttl]];
-              const newLocations: Map<string, MeshPacket> = new Map();
-              
+
               while (queue.length > 0) {
                 const [current, ttl] = queue.shift()!;
                 if (ttl <= 0) continue;
-                
+
                 const neighbors = topology[current] || [];
-                
+
                 for (const neighbor of neighbors) {
-                  if (visited.has(neighbor)) continue;
-                  
-                  visited.add(neighbor);
-                  
+                  if (visited.includes(neighbor)) continue;
+
+                  visited.push(neighbor);
+
                   const forwardedPacket: MeshPacket = {
                     ...packet,
                     ttl: ttl - 1,
                   };
-                  
-                  newLocations.set(neighbor, forwardedPacket);
-                  
+
+                  allUpdates.push({ deviceId: neighbor, packet: forwardedPacket });
+
                   queue.push([neighbor, ttl - 1]);
                 }
               }
-              
-              if (newLocations.size > 0) {
-                set((state) => {
-                  state.packets[deviceId] = state.packets[deviceId].filter(p => p.packetId !== packet.packetId);
-                  
-                  for (const [neighborId, p] of newLocations) {
-                    if (!state.packets[neighborId]) state.packets[neighborId] = [];
-                    state.packets[neighborId].push(p);
-                    
-                    const dev = state.devices.find(d => d.id === neighborId);
-                    if (dev) {
-                      dev.packetCount = state.packets[neighborId].length;
-                    }
-                  }
-                  
-                  const origDev = state.devices.find(d => d.id === deviceId);
-                  if (origDev) {
-                    origDev.packetCount = state.packets[deviceId].length;
-                  }
-                  
-                  for (const neighborId of newLocations.keys()) {
-                    state.activity.push({
-                      timestamp: formatTimestamp(),
-                      message: `Packet forwarded to ${neighborId} (TTL: ${packet.ttl - 1})`,
-                    });
-                    
-                    const dev = state.devices.find(d => d.id === neighborId);
-                    if (dev?.has4G) {
-                      state.activity.push({
-                        timestamp: formatTimestamp(),
-                        message: `Packet reached 4G-connected device: ${neighborId}`,
-                      });
-                    }
-                  }
-                });
-                
-                anyMoved = true;
-              }
             }
           }
-          
+
+          if (allUpdates.length > 0) {
+            set((state) => {
+              for (const { deviceId, packet } of allUpdates) {
+                if (!state.packets[deviceId]) state.packets[deviceId] = [];
+                state.packets[deviceId].push(packet);
+
+                const dev = state.devices.find(d => d.id === deviceId);
+                if (dev) {
+                  dev.packetCount = state.packets[deviceId].length;
+                }
+              }
+
+              state.packetVisited = newVisited;
+
+              for (const { deviceId, packet } of allUpdates) {
+                state.activity.push({
+                  timestamp: formatTimestamp(),
+                  message: `Packet forwarded to ${deviceId} (TTL: ${packet.ttl})`,
+                });
+
+                const dev = state.devices.find(d => d.id === deviceId);
+                if (dev?.has4G) {
+                  state.activity.push({
+                    timestamp: formatTimestamp(),
+                    message: `Packet reached 4G-connected device: ${deviceId}`,
+                  });
+                }
+              }
+            });
+
+            anyMoved = true;
+          }
+
           return anyMoved;
         },
 
@@ -345,10 +341,10 @@ export const useMeshStore = create<MeshState>()(
   )
 );
 
-export const useDevices = () => useMeshStore((state) => state.devices);
-export const usePackets = () => useMeshStore((state) => state.packets);
-export const useActivity = () => useMeshStore((state) => state.activity);
-export const useUploadedPacketIds = () => useMeshStore((state) => state.uploadedPacketIds);
+export const useDevices = () => useMeshStore(useShallow((state) => state.devices));
+export const usePackets = () => useMeshStore(useShallow((state) => state.packets));
+export const useActivity = () => useMeshStore(useShallow((state) => state.activity));
+export const useUploadedPacketIds = () => useMeshStore(useShallow((state) => state.uploadedPacketIds));
 export const useMeshActions = () => useMeshStore(
   useShallow((state) => ({
     injectPacket: state.injectPacket,

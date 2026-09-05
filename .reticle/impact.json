@@ -1,6 +1,6 @@
 {
   "counts": {
-    "calls": 11,
+    "calls": 16,
     "verdicts": 0,
     "passed": 0,
     "failed": 0,
@@ -8,8 +8,8 @@
     "refusals": 0,
     "marks": 0,
     "sessions": 3,
-    "tokensReturned": 1353,
-    "drivingMs": 43093
+    "tokensReturned": 1685,
+    "drivingMs": 54707
   },
   "days": [
     {
@@ -30,7 +30,7 @@
     {
       "date": "2026-09-06",
       "counts": {
-        "calls": 3,
+        "calls": 8,
         "verdicts": 0,
         "passed": 0,
         "failed": 0,
@@ -38,8 +38,8 @@
         "refusals": 0,
         "marks": 0,
         "sessions": 0,
-        "tokensReturned": 258,
-        "drivingMs": 8454
+        "tokensReturned": 590,
+        "drivingMs": 20068
       }
     }
   ],
