@@ -9,6 +9,36 @@ import type { MeshTopology, FourGStatus } from '@/types/mesh';
 import { rng } from '@/lib/utils/rng';
 import { initialDevices, initialTopology, formatTimestamp } from '@/lib/mockData';
 
+const STORAGE_VERSION = 2;
+
+const migrate = (persistedState: unknown, version: number) => {
+  if (version === 0 || version === 1) {
+    const currentDevices = initialDevices;
+    const currentTopology = initialTopology;
+
+    const persisted = persistedState as { devices?: Device[]; topology?: MeshTopology } | null;
+    const persistedDevices = persisted?.devices ?? [];
+
+    const mergedDevices = currentDevices.map((currentDevice) => {
+      persistedDevices.find((d: Device) => d.id === currentDevice.id);
+      return {
+        ...currentDevice,
+        has4G: false,
+        packetCount: 0,
+      };
+    });
+
+    const mergedTopology = { ...currentTopology };
+
+    return {
+      ...(persisted ?? {}),
+      devices: mergedDevices,
+      topology: mergedTopology,
+    };
+  }
+  return persistedState;
+};
+
 interface MeshState {
   devices: Device[];
   topology: MeshTopology;
@@ -303,8 +333,10 @@ export const useMeshStore = create<MeshState>()(
       })),
       {
         name: 'upi-mesh-storage',
+        version: STORAGE_VERSION,
+        migrate,
         partialize: (state) => ({
-          devices: state.devices,
+          devices: state.devices.map((d) => ({ id: d.id, name: d.name, type: d.type })),
           topology: state.topology,
         }),
       }

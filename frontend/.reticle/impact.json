@@ -1,15 +1,15 @@
 {
   "counts": {
-    "calls": 96,
+    "calls": 108,
     "verdicts": 45,
     "passed": 22,
     "failed": 11,
     "unknown": 12,
     "refusals": 0,
     "marks": 0,
-    "sessions": 16,
-    "tokensReturned": 67911,
-    "drivingMs": 121712
+    "sessions": 22,
+    "tokensReturned": 78534,
+    "drivingMs": 125311
   },
   "days": [
     {
@@ -30,16 +30,31 @@
     {
       "date": "2026-09-05",
       "counts": {
-        "calls": 90,
+        "calls": 100,
         "verdicts": 45,
         "passed": 22,
         "failed": 11,
         "unknown": 12,
         "refusals": 0,
         "marks": 0,
-        "sessions": 13,
-        "tokensReturned": 61400,
-        "drivingMs": 107984
+        "sessions": 18,
+        "tokensReturned": 70833,
+        "drivingMs": 111517
+      }
+    },
+    {
+      "date": "2026-09-06",
+      "counts": {
+        "calls": 2,
+        "verdicts": 0,
+        "passed": 0,
+        "failed": 0,
+        "unknown": 0,
+        "refusals": 0,
+        "marks": 0,
+        "sessions": 1,
+        "tokensReturned": 1190,
+        "drivingMs": 66
       }
     }
   ],
@@ -47,12 +62,12 @@
     "longestRunMs": 0,
     "bestVerdictDay": 45,
     "bestDefectDay": 11,
-    "streakDays": 2,
-    "bestStreakDays": 2
+    "streakDays": 3,
+    "bestStreakDays": 3
   },
   "savings": {
     "tokens": {
-      "value": 4089,
+      "value": 0,
       "basis": "vs an agent reading the app through screenshots"
     },
     "minutes": {

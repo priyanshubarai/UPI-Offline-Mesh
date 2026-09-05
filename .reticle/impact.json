@@ -1,30 +1,45 @@
 {
   "counts": {
-    "calls": 4,
+    "calls": 11,
     "verdicts": 0,
     "passed": 0,
     "failed": 0,
     "unknown": 0,
     "refusals": 0,
     "marks": 0,
-    "sessions": 2,
-    "tokensReturned": 498,
-    "drivingMs": 11059
+    "sessions": 3,
+    "tokensReturned": 1353,
+    "drivingMs": 43093
   },
   "days": [
     {
       "date": "2026-09-05",
       "counts": {
-        "calls": 4,
+        "calls": 8,
         "verdicts": 0,
         "passed": 0,
         "failed": 0,
         "unknown": 0,
         "refusals": 0,
         "marks": 0,
-        "sessions": 2,
-        "tokensReturned": 498,
-        "drivingMs": 11059
+        "sessions": 3,
+        "tokensReturned": 1095,
+        "drivingMs": 34639
+      }
+    },
+    {
+      "date": "2026-09-06",
+      "counts": {
+        "calls": 3,
+        "verdicts": 0,
+        "passed": 0,
+        "failed": 0,
+        "unknown": 0,
+        "refusals": 0,
+        "marks": 0,
+        "sessions": 0,
+        "tokensReturned": 258,
+        "drivingMs": 8454
       }
     }
   ],
@@ -32,8 +47,8 @@
     "longestRunMs": 0,
     "bestVerdictDay": 0,
     "bestDefectDay": 0,
-    "streakDays": 1,
-    "bestStreakDays": 1
+    "streakDays": 2,
+    "bestStreakDays": 2
   },
   "savings": {
     "tokens": {
