@@ -1,306 +1,491 @@
 # UPI Offline Mesh
 
-> **Mesh-routed deferred payment settlement over untrusted intermediaries** — a Spring Boot backend that demonstrates how UPI-style payments can survive zero-connectivity environments using Bluetooth-style gossip, hybrid encryption, and atomic idempotency.
+> **Mesh-routed deferred payment settlement over untrusted intermediaries** — A TypeScript/Next.js + Express system demonstrating how UPI-style payments can survive zero-connectivity environments using device-to-device gossip, hybrid encryption, and atomic idempotency.
 
-**Live demo:** [https://upi-offline-mesh-production-dd25.up.railway.app/](https://upi-offline-mesh-production-dd25.up.railway.app/) &nbsp;|&nbsp; **Author:** Mukul &nbsp;|&nbsp; **Stack:** Java 17 · Spring Boot 3.3 · H2 · AES-GCM · RSA-OAEP
-
----
-
-## Why I built this
-
-I got curious about how UPI Lite handles offline payments — specifically, what happens when there's no internet anywhere in the chain. Studied an existing open codebase (with the author's permission) to deeply understand the hard problems: untrusted relays, duplicate storms, and replay attacks. Every design decision in this system is documented and understood.
+**Stack:** Next.js 16 · React 19 · TypeScript · Zustand 5 · TanStack Query 5 · Express 5 · Zod 4 · Tailwind CSS v4
 
 ---
 
-## What this demo proves
+## Problem Statement
 
-Three things work end to end:
+Traditional UPI requires continuous internet connectivity. In environments with no connectivity (basements, rural areas, transit), payments fail entirely. This project explores **mesh-routed deferred settlement**: a payment is created offline, encrypted into an opaque packet, propagated through a simulated device mesh via gossip, eventually reaches a device with connectivity (a "bridge"), and is uploaded to the backend for settlement.
 
-1. **A payment travels through untrusted intermediaries unread and untampered.** Hybrid RSA-OAEP + AES-GCM encryption means relay phones see only opaque ciphertext. If they flip one bit, the GCM auth tag fails and the backend rejects the packet.
-2. **The same payment settles exactly once, even under concurrent delivery.** Atomic `ConcurrentHashMap.putIfAbsent` on the ciphertext hash deduplicates before any decryption or DB work. The concurrency test proves this with three simultaneous threads.
-3. **Replayed packets are rejected.** A `signedAt` timestamp inside the encrypted payload (which an attacker cannot change without breaking the GCM tag) expires packets after 24 hours.
+**Three hard problems this architecture solves:**
 
----
-
-## How to run it
-
-**Prerequisites:** JDK 17+ on PATH. That's it — no database, no Redis, no Maven install.
-
-```bash
-# Windows
-mvnw.cmd spring-boot:run
-
-# Mac / Linux
-./mvnw spring-boot:run
-```
-
-First run downloads Maven + dependencies (~90 MB, ~2 min). Subsequent starts take ~5 seconds.
-
-Open **http://localhost:8080** once you see `Started UpiMeshApplication`.
-
-```bash
-# Run tests
-mvnw.cmd test
-
-# Run the headline concurrency test specifically
-mvnw.cmd test -Dtest=IdempotencyConcurrencyTest#singlePacketDeliveredByThreeBridgesSettlesExactlyOnce
-```
+| Problem | Solution |
+|---------|----------|
+| **Untrusted intermediaries** | Hybrid RSA-OAEP + AES-256-GCM encryption — relay devices see only opaque ciphertext; any bit-flip breaks the GCM auth tag and the backend rejects the packet |
+| **Duplicate storm** | Atomic idempotency on SHA-256(ciphertext) — concurrent bridge uploads of the same packet settle exactly once (in-memory `Map` with `putIfAbsent` semantics; production → Redis `SET NX EX`) |
+| **Replay attacks** | Two-layer protection inside the encrypted payload (which an attacker cannot modify without breaking GCM): `signedAt` timestamp (max 24h age, not future-dated >5min) + `nonce` (UUID per payment) |
 
 ---
 
-## The demo flow
+## Evolution from the Original Java Architecture
 
-The dashboard walks through four steps:
+| Aspect | Original (Java/Spring Boot) | Current (TypeScript/Next.js + Express) |
+|--------|-----------------------------|----------------------------------------|
+| **Mesh simulation** | Backend-owned (`MeshSimulatorService`, `VirtualDevice`) | Frontend-owned (`meshStore.ts`, `gossipFullCycle`) |
+| **Device state** | Server-side in-memory | Client-side Zustand + localStorage persistence |
+| **Gossip protocol** | Server-driven rounds | Client-driven fan-out BFS |
+| **4G connectivity** | `hasInternet` boolean on `VirtualDevice` | Dynamic simulation via `rng.ts` + interval |
+| **Bridge upload** | `/api/mesh/flush` (server-initiated) | Manual button → `/api/bridge/ingest` |
+| **Frontend** | Server-rendered Thymeleaf (`dashboard.html`) | React SPA with TanStack Query + Zustand |
+| **Crypto/Idempotency/Settlement** | Backend services | Backend services (preserved logic, ported to TS) |
 
-| Step | Action | What happens internally |
-|---|---|---|
-| 1 | **Inject into Mesh** | Server builds `PaymentInstruction` with nonce + timestamp, hybrid-encrypts it, wraps in `MeshPacket` (TTL 5), hands to `phone-alice` |
-| 2 | **Run Gossip Round** | Every device broadcasts its packets to every other device in range; TTL decrements per hop |
-| 3 | **Bridges Upload** | `phone-bridge` (the only device with `hasInternet=true`) POSTs all held packets to `/api/bridge/ingest` in parallel |
-| 4 | **Reset** | Clears mesh state and idempotency cache for a clean run |
-
-Watch **Account Balances** and **Transaction Ledger** update live after Step 3.
+**Why the shift?** Moving mesh simulation to the frontend enables:
+- Real-time, interactive visualization of packet propagation
+- True offline-first UX (the mesh works without any backend)
+- Separation of concerns: **frontend = mesh physics; backend = financial truth**
 
 ---
 
-## Architecture
+## Current Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                         SENDER PHONE (offline)                          │
-│  PaymentInstruction { sender, receiver, amount, pinHash, nonce, time }  │
-│              │                                                          │
-│              ▼ encrypt with server's RSA public key                     │
-│   MeshPacket { packetId, ttl, createdAt, ciphertext }                   │
-└──────────────────────────────────────┬──────────────────────────────────┘
-                                       │ Bluetooth gossip
-                                       ▼
-        ┌─────────┐  hop   ┌─────────┐  hop   ┌─────────┐
-        │stranger1│ ─────▶ │stranger2│ ─────▶ │ bridge  │ ◀── walks outside
-        └─────────┘        └─────────┘        └────┬────┘     gets 4G
-                                                   │
-                                                   ▼ HTTPS POST
-┌─────────────────────────────────────────────────────────────────────────┐
-│                     SPRING BOOT BACKEND (this repo)                     │
-│                                                                         │
-│  /api/bridge/ingest                                                     │
-│       │                                                                 │
-│       ▼                                                                 │
-│  [1] hash ciphertext (SHA-256)                                          │
-│       │                                                                 │
-│       ▼                                                                 │
-│  [2] IdempotencyService.claim(hash)  ◀── atomic putIfAbsent (≈ Redis    │
-│       │                                  SETNX). Duplicates rejected    │
-│       │                                  here, before any work.         │
-│       ▼                                                                 │
-│  [3] HybridCryptoService.decrypt(ciphertext)                            │
-│       │       RSA-OAEP unwraps AES key; AES-GCM decrypts payload        │
-│       │       AND verifies auth tag — one flipped bit = exception       │
-│       ▼                                                                 │
-│  [4] Freshness check: signedAt within last 24 h                         │
-│       │                                                                 │
-│       ▼                                                                 │
-│  [5] SettlementService.settle()                                         │
-│       @Transactional: debit sender, credit receiver, write ledger row   │
-│       @Version on Account = optimistic locking (defense in depth)       │
-└─────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph FE[Frontend — Next.js / React]
+        UI[Dashboard UI]
+        ZS[Zustand Store<br/>devices, topology, packets,<br/>packetVisited, activity, 4G]
+        TQ[TanStack Query<br/>accounts, transactions,<br/>mutations]
+        AC[API Client<br/>fetch wrapper]
+    end
+
+    subgraph BE[Backend — Express / TypeScript]
+        RT[Router]
+        DL[DemoController<br/>/demo/send]
+        BL[BridgeController<br/>/bridge/ingest]
+        IL[InfoController<br/>/info/accounts, /info/transactions]
+        
+        IS[IngestService<br/>hash → claim → decrypt → freshness → settle]
+        SS[SettlementService<br/>debit/credit + ledger]
+        ID[IdempotencyService<br/>SHA-256 ciphertext hash]
+        CS[CryptoService<br/>AES-256-GCM + RSA-OAEP]
+        AR[AccountsRepository<br/>in-memory]
+        TR[TransactionRepository<br/>in-memory]
+    end
+
+    UI --> ZS
+    UI --> TQ
+    TQ --> AC
+    AC -.->|POST /demo/send| DL
+    AC -.->|POST /bridge/ingest| BL
+    AC -.->|GET /info/accounts| IL
+    AC -.->|GET /info/transactions| IL
+    
+    BL --> IS
+    IS --> ID
+    IS --> CS
+    IS --> SS
+    SS --> AR
+    SS --> TR
+    DL --> CS
 ```
 
 ---
 
-## The three hard problems
+## Frontend / Backend Responsibility Boundary
 
-### 1 — Untrusted intermediaries
+| Domain | Frontend Owns | Backend Owns |
+|--------|---------------|--------------|
+| **Devices & Topology** | ✅ 8 virtual devices, adjacency list | ❌ |
+| **Packet Propagation** | ✅ Fan-out gossip, TTL, visited tracking | ❌ |
+| **4G Connectivity** | ✅ Dynamic simulation (randomized intervals) | ❌ |
+| **Bridge Eligibility** | ✅ `has4G` flag + manual upload trigger | ❌ |
+| **Local Activity Log** | ✅ Gossip events, 4G changes, injections | ❌ |
+| **Mesh Reset** | ✅ `resetMesh()` clears ephemeral state | ❌ |
+| **Accounts & Balances** | ❌ Read-only via `useAccounts()` | ✅ Source of truth, debit/credit |
+| **Transactions** | ❌ Read-only via `useTransactions()` | ✅ Ledger, statuses, bridge metadata |
+| **Encryption/Decryption** | ❌ Never sees plaintext | ✅ Hybrid AES-GCM + RSA-OAEP |
+| **Idempotency** | ❌ Tracks `uploadedPacketIds` for UI dedup | ✅ SHA-256(ciphertext) atomic claim |
+| **Freshness/Replay** | ❌ | ✅ `signedAt` + `nonce` validation |
+| **Settlement** | ❌ | ✅ Atomic debit/credit + transaction record |
 
-A stranger's phone carries your transaction. They can't read it or change it because:
-
-- **Hybrid RSA-OAEP + AES-GCM.** RSA can only encrypt ~245 bytes (2048-bit key), so the actual payload uses AES-256-GCM (fast, authenticated). Only the AES key is RSA-encrypted.
-- **Wire format:** `[256 B RSA-wrapped AES key][12 B IV][AES-GCM ciphertext + 16 B auth tag]`
-- **GCM auth tag:** any bit flip anywhere in the ciphertext throws an exception on decrypt. The server can't be tricked into processing tampered data.
-
-This is the same scheme TLS uses. See `HybridCryptoService.java`.
-
-### 2 — The duplicate storm
-
-Three bridges upload the same packet within milliseconds. Naively processing all three debits the sender three times.
-
-**Fix: atomic compare-and-set on the ciphertext hash.**
-
-```java
-// IdempotencyService.java
-Instant prev = seen.putIfAbsent(packetHash, now);
-return prev == null; // true = first claimer only
-```
-
-`ConcurrentHashMap.putIfAbsent` is atomic — exactly one thread wins, the rest short-circuit as `DUPLICATE_DROPPED` before any decryption or DB work.
-
-**Why hash the ciphertext, not the `packetId`?** `packetId` is in the unencrypted outer wrapper — a malicious relay can rewrite it, making two copies of the same payment appear different. The ciphertext is authenticated by GCM; two legitimate deliveries of the same packet are byte-identical.
-
-Defense-in-depth: `transactions.packet_hash` also has a unique DB index. If the cache layer ever fails, the database rejects the second write.
-
-In production: `ConcurrentHashMap` → `Redis SET key NX EX 86400`. Same semantics, distributed.
-
-### 3 — Replay attacks
-
-**Fix: two layers inside the encrypted payload** (which an attacker cannot modify without breaking the GCM tag):
-
-- **`signedAt`** — epoch millis. Server rejects packets older than 24 hours.
-- **`nonce`** — UUID per payment. Two legitimate ₹100 payments from Alice to Bob have different nonces → different ciphertexts → different hashes → both settle correctly. A replay of one specific packet is byte-identical → idempotency cache catches it.
+**Key principle:** The frontend must never be the source of truth for balances or transactions. They are derived exclusively from backend queries.
 
 ---
 
-## File-by-file walkthrough
+## Complete Payment Lifecycle
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant FE as Frontend
+    participant BE as Backend
+    
+    User->>FE: Compose (sender, receiver, amount, PIN)
+    FE->>FE: hashPin(PIN) → SHA-256
+    FE->>BE: POST /api/demo/send {senderVpa, receiverVpa, amount, pinHash}
+    BE->>BE: PaymentInstruction {sender, receiver, amount, pinHash, nonce, signedAt}
+    BE->>BE: encrypt() → MeshPacket {packetId, ttl:5, createdAt, ciphertext}
+    BE-->>FE: MeshPacket (opaque ciphertext)
+    FE->>FE: injectPacket('alice', packet) → Zustand packets[alice]=[packet]
+    FE->>FE: addActivity("Packet injected into alice")
+    
+    loop Gossip Rounds (user clicks "Run Gossip Round")
+        FE->>FE: gossipFullCycle() — fan-out BFS
+        FE->>FE: For each packet at each device:<br/>  copy to unvisited neighbors<br/>  TTL--<br/>  track visited per packetId
+        FE->>FE: packetCount = packets[deviceId].length
+    end
+    
+    User->>FE: Click "Bridges Upload to Backend"
+    FE->>FE: Find 4G devices with unuploaded packets
+    FE->>BE: POST /api/bridge/ingest {data: packet}<br/>Headers: x-bridge-node-id, x-hop-count
+    BE->>BE: hash = SHA-256(ciphertext)
+    BE->>BE: idempotency.claim(hash) → true only for first
+    BE->>BE: decrypt() → PaymentInstruction (auth tag verifies)
+    BE->>BE: freshnessCheck(signedAt, nonce)
+    BE->>BE: settle() → debit sender, credit receiver, save Transaction
+    BE-->>FE: {outcome: "SETTLED", packetHash, transactionId}
+    FE->>FE: invalidateQueries(['accounts', 'transactions'])
+    FE->>FE: UI updates with new balances & transaction row
+```
+
+---
+
+## Mesh Architecture
+
+### Topology (8 Devices)
+
+```mermaid
+graph LR
+    alice[Alice] --> stranger1[Stranger 1]
+    alice --> stranger2[Stranger 2]
+    alice --> dave[Dave]
+    bob[Bob] --> stranger1
+    bob --> stranger2
+    bob --> stranger3[Stranger 3]
+    carol[Carol] --> stranger2
+    carol --> stranger4[Stranger 4]
+    dave --> alice
+    dave --> stranger3
+    dave --> stranger4
+    stranger1 --> alice
+    stranger1 --> bob
+    stranger1 --> stranger2
+    stranger1 --> stranger3
+    stranger2 --> alice
+    stranger2 --> bob
+    stranger2 --> stranger1
+    stranger2 --> stranger3
+    stranger2 --> carol
+    stranger3 --> bob
+    stranger3 --> stranger1
+    stranger3 --> stranger2
+    stranger3 --> stranger4
+    stranger3 --> dave
+    stranger4 --> carol
+    stranger4 --> dave
+    stranger4 --> stranger3
+```
+
+### Gossip Semantics: Fan-Out (Not Move)
+
+| Aspect | Behavior |
+|--------|----------|
+| **Source device** | **Retains** the packet after gossiping |
+| **Neighbors** | Receive **copies** of the packet (TTL decremented) |
+| **Propagation** | BFS from each device holding a packet |
+| **Loop prevention** | Per-packet `visited: string[]` — a device never receives the same `packetId` twice |
+| **TTL** | Starts at 5, decrements per hop; packets with `ttl <= 0` don't propagate |
+| **Packet count UI** | `packetCount = packets[deviceId].length` — "packets this device has seen/received" |
+
+### Dynamic 4G Simulation
+
+- **Mechanism**: `setInterval` every 3s, each device has 15% chance to toggle `has4G`
+- **Duration**: When gaining 4G, auto-disconnect after 5–15s (randomized)
+- **Multiple bridges**: Several devices can have 4G simultaneously
+- **Bridge upload**: Manual button; uploads all unuploaded packets from all 4G devices in parallel
+
+---
+
+## Security Architecture
+
+### Hybrid Encryption Pipeline
+
+```
+PaymentInstruction (JSON)
+        │
+        ▼
+┌─────────────────────────────────────┐
+│ AES-256-GCM                         │
+│  • Random 32-byte key               │
+│  • Random 12-byte IV                │
+│  • Auth tag (16 bytes)              │
+└─────────────────────────────────────┘
+        │
+        ▼
+┌─────────────────────────────────────┐
+│ RSA-2048-OAEP-SHA256                │
+│  • Encrypts the AES key             │
+│  • 256-byte output                  │
+└─────────────────────────────────────┘
+        │
+        ▼
+Wire Format (concatenated):
+[ RSA-encrypted AES key (256B) ][ IV (12B) ][ AES ciphertext (variable) ][ GCM auth tag (16B) ]
+        │
+        ▼
+Base64 → MeshPacket.ciphertext
+```
+
+### Why This Design?
+
+| Choice | Rationale |
+|--------|-----------|
+| **AES-256-GCM** | Fast, authenticated encryption; ciphertext + tag = tamper evidence |
+| **RSA-OAEP-SHA256** | Key wrapping only (RSA can't encrypt large payloads); OAEP prevents padding oracle attacks |
+| **12-byte IV** | GCM standard; must never repeat with same key |
+| **GCM auth tag** | Any bit-flip in ciphertext/IV/tag throws on decrypt — server cannot process tampered data |
+| **SHA-256(ciphertext) for idempotency** | Ciphertext is authenticated; two legitimate deliveries of same payment are byte-identical. `packetId` is in outer wrapper and forgeable. |
+| **`nonce` + `signedAt` inside encrypted payload** | Attacker cannot modify without breaking GCM tag. `nonce` distinguishes legitimate repeat payments; `signedAt` expires replays after 24h. |
+
+---
+
+## State Management Architecture
+
+### Zustand (`meshStore.ts`) — Ephemeral Mesh State
+
+```typescript
+interface MeshState {
+  // Persistent (survives refresh via localStorage)
+  devices: Device[]           // id, name, type (has4G/packetCount reset on hydration)
+  topology: MeshTopology      // adjacency list
+  
+  // Ephemeral (reset on refresh, resetMesh(), new session)
+  packets: Record<string, MeshPacket[]>    // deviceId → packets[]
+  packetVisited: Record<string, string[]>  // packetId → visited deviceIds[]
+  activity: ActivityEvent[]                // local log
+  uploadedPacketIds: string[]              // deduplication for bridge upload
+  connectivityIntervalId: number | null    // 4G simulation timer
+}
+```
+
+**Persistence boundary** (`partialize`):
+```typescript
+partialize: (state) => ({
+  devices: state.devices.map(d => ({ id: d.id, name: d.name, type: d.type })),
+  topology: state.topology,
+})
+```
+Only device identity + topology persist. `has4G`, `packetCount`, `packets`, `activity`, `packetVisited`, `uploadedPacketIds` are **always fresh** on hydration.
+
+### TanStack Query — Server State
+
+```typescript
+// Query keys
+queryKeys = { accounts: ['accounts'], transactions: ['transactions'] }
+
+// Hooks
+useAccounts()     → GET /api/info/accounts
+useTransactions() → GET /api/info/transactions
+useSendDemoPayment() → POST /api/demo/send → injectPacket('alice')
+useIngestPacket()   → POST /api/bridge/ingest → invalidate accounts + transactions
+```
+
+**Cache config:** `staleTime: 30s`, `gcTime: 5m`, `retry: 1`, no `refetchOnWindowFocus`.
+
+---
+
+## Major Engineering Decisions
+
+| # | Problem | Decision | Why | Trade-off |
+|---|---------|----------|-----|-----------|
+| 1 | Where does mesh simulation live? | **Frontend** | Real-time interactive UX; true offline-first; backend stays stateless for mesh | Backend can't enforce mesh invariants |
+| 2 | Gossip semantics | **Fan-out** (source retains packet) | Matches "packets seen" UI mental model; avoids complex hand-off logic | Packet duplication in state (mitigated by `packetVisited`) |
+| 3 | State separation | **Zustand + TanStack Query** | Clear ownership: client physics vs server truth | Two state systems to understand |
+| 4 | Idempotency key | **SHA-256(ciphertext)** | Ciphertext is GCM-authenticated; identical deliveries = identical ciphertext | Requires decrypt to get business key (sender/receiver/amount) |
+| 5 | Bridge upload | **Manual button** | Demo clarity — user sees "bridge hits 4G" step explicitly | Not automatic; production would be event-driven |
+| 6 | 4G simulation | **Dynamic randomized** | Realistic enough for demo; no WebRTC/BLE complexity | Not real connectivity |
+| 7 | Ephemeral mesh state | **Not persisted** | Clean slate on refresh; no stale packets confusing UI | User loses in-flight demo progress on reload |
+| 8 | Hydration fix | **`suppressHydrationWarning` on `<body>`** | Browser extensions (Bitdefender, Grammarly) inject attributes | Masks real hydration bugs if any exist |
+
+---
+
+## Engineering Challenges & Solutions
+
+| Challenge | Root Cause | Solution |
+|-----------|------------|----------|
+| **Java → TypeScript migration** | Spring Boot services, JPA, ConcurrentHashMap → Express, in-memory, Map | Ported service logic 1:1; replaced `ConcurrentHashMap.putIfAbsent` with `Map.get/set` + atomic check |
+| **AES-GCM implementation** | `decipher.setAuthTag()` must be called **before** `decipher.final()` | Fixed ordering in `Crypto.decrypt()`; added length validation |
+| **RSA key loading** | `fs.readFileSync` path resolution differs in ESM | `path.resolve(process.cwd(), 'keys', filename)` |
+| **Duplicate bridge ingestion** | Frontend uploaded same packet multiple times | `uploadedPacketIds` in Zustand + backend idempotency on ciphertext hash |
+| **Gossip not propagating** | Original code used move semantics + stale `get()` capture + frozen `Set` | Rewrote `gossipFullCycle`: single-pass fan-out, deep-clone `packetVisited`, single `set()` |
+| **Zustand selector instability** | Object selectors returning new refs every render | `useShallow` on all array/object selectors (`useDevices`, `usePackets`, etc.) |
+| **Hydration mismatch** | Browser extensions inject `bis_skin_checked`, `data-gr-ext-installed`, `__processed_...` on `<body>` | `suppressHydrationWarning` on `<body>` (minimal, targeted) |
+
+---
+
+## Production Gap
+
+| Demo | Production |
+|------|------------|
+| In-memory `Account[]` + `Transaction[]` | PostgreSQL + Drizzle ORM (or Prisma) |
+| `Map<string, Date>` idempotency (24h TTL) | Redis `SET key NX EX 86400` |
+| RSA keypair from `keys/*.pem` (regenerated on restart) | Private key in HSM / AWS KMS / HashiCorp Vault |
+| `POST /api/demo/send` creates packet server-side | Same logic on Android (Kotlin) / iOS (Swift) |
+| Simulated mesh (`meshStore.ts`) | Real BLE GATT / Wi-Fi Direct / Android Nearby |
+| No auth on `/bridge/ingest` | mTLS or signed bridge-node certificates |
+| No rate limiting | Per-bridge rate limit + per-sender velocity check |
+| Console logs | Structured JSON logs → SIEM; alerts on `INVALID` spikes |
+| H2 console exposed | Disabled |
+| Demo VPAs, fixed PINs | Real KYC'd users, real VPA resolution, hardware-backed PIN |
+
+**The cryptography and idempotency code is essentially production-shaped. The infrastructure around it is what changes.**
+
+---
+
+## Project Structure
 
 ```
 upi-offline-mesh/
-├── pom.xml                                  Maven build — Spring Boot 3.3, Java 17
-├── mvnw, mvnw.cmd                           Maven wrapper (no install needed)
-└── src/main/
-    ├── resources/
-    │   ├── application.properties           H2 in-memory DB, port 8080, TTLs
-    │   └── templates/dashboard.html         Interactive demo UI
-    └── java/com/demo/upimesh/
-        ├── UpiMeshApplication.java          Entry point
-        ├── model/
-        │   ├── Account.java                 JPA entity; @Version = optimistic lock
-        │   ├── AccountRepository.java       Spring Data JPA
-        │   ├── Transaction.java             Ledger; unique index on packetHash
-        │   ├── TransactionRepository.java   Spring Data JPA
-        │   ├── MeshPacket.java              Wire format (outer fields readable, ciphertext opaque)
-        │   └── PaymentInstruction.java      Decrypted payload
-        ├── crypto/
-        │   ├── ServerKeyHolder.java         Generates RSA-2048 keypair on startup
-        │   └── HybridCryptoService.java     RSA-OAEP + AES-256-GCM + ciphertext hash
-        ├── service/
-        │   ├── DemoService.java             Seeds accounts; simulates sender phone
-        │   ├── VirtualDevice.java           One simulated phone
-        │   ├── MeshSimulatorService.java    Gossip protocol
-        │   ├── IdempotencyService.java      ConcurrentHashMap ≈ Redis SETNX
-        │   ├── SettlementService.java       @Transactional debit + credit + ledger
-        │   └── BridgeIngestionService.java  THE pipeline: hash → claim → decrypt → freshness → settle
-        ├── controller/
-        │   ├── ApiController.java           All REST endpoints
-        │   └── DashboardController.java     Serves dashboard at /
-        └── config/
-            └── AppConfig.java               @EnableScheduling for cache eviction
-
-src/test/java/com/demo/upimesh/
-└── IdempotencyConcurrencyTest.java          3-bridges-at-once + tamper test
+├── frontend/
+│   ├── app/
+│   │   ├── page.tsx              # Dashboard (orchestrator)
+│   │   ├── layout.tsx            # Root layout + ReticleDev
+│   │   ├── providers.tsx         # QueryProvider
+│   │   ├── reticle-dev.tsx       # Reticle connection (dev only)
+│   │   └── globals.css           # Tailwind v4 + CSS variables
+│   ├── components/
+│   │   ├── mesh/                 # MeshDevices, MeshDeviceCard
+│   │   ├── payment/              # DemoFlow, FlowStep, PaymentComposer
+│   │   ├── accounts/             # AccountBalances
+│   │   ├── transactions/         # TransactionLedger
+│   │   ├── activity/             # ActivityLog
+│   │   └── ui/                   # shadcn/ui primitives
+│   ├── lib/
+│   │   ├── store/meshStore.ts    # Zustand — mesh physics
+│   │   ├── query/                # TanStack Query setup + hooks
+│   │   │   ├── Provider.tsx
+│   │   │   ├── queryClient.ts
+│   │   │   ├── queryKeys.ts
+│   │   │   └── hooks/            # useAccounts, useTransactions, useSendDemoPayment, useIngestPacket
+│   │   ├── api/                  # API client layer
+│   │   │   ├── client.ts         # fetch wrapper + ApiError
+│   │   │   ├── demo.api.ts       # POST /demo/send
+│   │   │   ├── bridge.api.ts     # POST /bridge/ingest
+│   │   │   ├── accounts.api.ts   # GET /info/accounts
+│   │   │   ├── transactions.api.ts # GET /info/transactions
+│   │   │   └── types.ts          # MeshPacket, BackendAccount, etc.
+│   │   ├── mockData.ts           # initialDevices, initialTopology, initialAccounts
+│   │   └── utils/rng.ts          # xoshiro256** for 4G simulation
+│   ├── types/                    # TypeScript interfaces
+│   │   ├── mesh.ts, payment.ts, account.ts, transaction.ts, activity.ts
+│   └── package.json              # pnpm dev / build / lint / tsc
+│
+├── backend/
+│   ├── src/
+│   │   ├── app.ts                # Express setup (helmet, cors, slow-down, router)
+│   │   ├── router/
+│   │   │   ├── main.route.ts     # /health, /server-key, /demo/send, /bridge/ingest, /mesh/*, /info/*
+│   │   │   ├── mesh.route.ts     # /mesh/inject, /gossip, /flush (stubs)
+│   │   │   └── info.route.ts     # /info/accounts, /info/transactions
+│   │   ├── controllers/
+│   │   │   ├── demo.controller.ts      # POST /demo/send → DemoService
+│   │   │   ├── bridge.controller.ts    # POST /bridge/ingest → IngestService
+│   │   │   ├── info.controller.ts      # GET /info/accounts, /info/transactions
+│   │   │   ├── mesh.controller.ts      # Stubs
+│   │   │   └── serverKey.controller.ts # GET /server-key
+│   │   ├── service/
+│   │   │   ├── crypto.service.ts       # AES-256-GCM + RSA-OAEP + hashCipherText
+│   │   │   ├── demo.service.ts         # createPacket (PaymentInstruction → MeshPacket)
+│   │   │   ├── ingest.service.ts       # Pipeline: hash → claim → decrypt → freshness → settle
+│   │   │   ├── settlement.service.ts   # debit/credit + Transaction save
+│   │   │   ├── accounts.service.ts     # AccountService (repo façade)
+│   │   │   ├── idempotency.service.ts  # Map-based claim + evictExpired
+│   │   │   └── getServerKey.service.ts # Load public.pem
+│   │   ├── repository/
+│   │   │   ├── accounts.repository.ts  # In-memory Account[]
+│   │   │   └── transaction.repository.ts # In-memory Transaction[] + packetHash unique check
+│   │   ├── models/                     # Account, MeshPacket, TransactionRepository interfaces
+│   │   └── types/schema.ts             # Zod schemas + inferred types
+│   ├── keys/
+│   │   ├── private.pem
+│   │   └── public.pem
+│   └── package.json                    # pnpm dev / build / start / lint / tsc
+│
+├── README.md                           # This file
+└── PHASE_F_QA_REPORT.md                # E2E test results
 ```
 
 ---
 
-## API reference
+## Running the Project
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/` | Dashboard HTML |
-| GET | `/api/server-key` | RSA public key (base64) |
-| GET | `/api/accounts` | All accounts and balances |
-| GET | `/api/transactions` | Last 20 transactions |
-| GET | `/api/mesh/state` | State of every virtual device |
-| POST | `/api/demo/send` | Simulate sender — encrypt + inject packet |
-| POST | `/api/mesh/gossip` | One gossip round |
-| POST | `/api/mesh/flush` | Bridges upload to backend (parallel) |
-| POST | `/api/mesh/reset` | Clear mesh + idempotency cache |
-| POST | `/api/bridge/ingest` | **Production endpoint.** Real bridges POST here. |
-| GET | `/h2-console` | In-memory DB browser |
+### Prerequisites
+- Node.js 20+ (for Next.js 16)
+- pnpm 10+ (`corepack enable && corepack prepare pnpm@latest --activate`)
 
-H2 login: URL `jdbc:h2:mem:upimesh` · user `sa` · no password.
-
-**`POST /api/bridge/ingest` — request:**
-```http
-X-Bridge-Node-Id: phone-bridge-42
-X-Hop-Count: 3
-
-{
-  "packetId": "550e8400-e29b-41d4-a716-446655440000",
-  "ttl": 2,
-  "createdAt": 1730000000000,
-  "ciphertext": "base64-encoded-RSA-and-AES-blob"
-}
-```
-
-**Response:**
-```json
-{
-  "outcome": "SETTLED",
-  "packetHash": "a3f8c9...",
-  "reason": null,
-  "transactionId": 42
-}
-```
-
-`outcome` is one of `SETTLED` · `DUPLICATE_DROPPED` · `INVALID`.
-
----
-
-## Tests
+### Start Everything
 
 ```bash
-mvnw.cmd test
+# Terminal 1 — Backend (port 5000)
+cd backend
+pnpm install
+pnpm dev          # tsx watch src/app.ts
+
+# Terminal 2 — Frontend (port 3000)
+cd frontend
+pnpm install
+pnpm dev          # next dev
 ```
 
-| Test | What it checks |
-|---|---|
-| `encryptDecryptRoundTrip` | Hybrid encryption is symmetric |
-| `tamperedCiphertextIsRejected` | One flipped byte → `INVALID`, no settlement |
-| `singlePacketDeliveredByThreeBridgesSettlesExactlyOnce` | Three concurrent threads, one packet → exactly 1 `SETTLED`, 2 `DUPLICATE_DROPPED`, sender debited once |
+Open **http://localhost:3000** — the dashboard loads, fetches accounts from `http://localhost:5000/api`, and is ready for the demo flow.
+
+### Quality Gates
+
+```bash
+# Frontend
+cd frontend
+pnpm exec tsc --noEmit   # TypeScript
+pnpm run lint            # ESLint
+pnpm run build           # Next.js production build
+
+# Backend
+cd backend
+pnpm exec tsc --noEmit   # TypeScript
+pnpm run lint            # ESLint
+pnpm run build           # tsc → dist/
+```
 
 ---
 
-## What's NOT real (production swap table)
+## Testing / Verification
 
-| Demo | Production |
-|---|---|
-| H2 in-memory DB | PostgreSQL / MySQL with replicas |
-| `ConcurrentHashMap` idempotency | Redis `SET key NX EX 86400` |
-| RSA keypair regenerated on startup | Private key in HSM (AWS KMS / HashiCorp Vault) |
-| Server-side `DemoService.createPacket()` | Same logic on Android (Kotlin port) |
-| `MeshSimulatorService` | Real BLE GATT or Wi-Fi Direct |
-| Single settlement service | Integration with NPCI / bank core |
-| No auth on `/api/bridge/ingest` | Mutual TLS or signed bridge-node certificates |
-| In-memory seeded accounts | Real KYC'd users, real VPAs, real PIN verification |
-| H2 console exposed | Disabled |
-| No rate limiting | Per-bridge-node rate limit + per-sender velocity check |
-| Console logs | Structured logs to SIEM, alerts on `INVALID` spikes |
+The project uses **Reticle** for browser-driven E2E verification. The verified flow (17 test cases, all passing per `PHASE_F_QA_REPORT.md`):
 
-The cryptography and idempotency code is essentially production-shaped. The infrastructure around it is what changes.
-
----
-
-## Honest limitations of the concept
-
-These are not implementation bugs — they're inherent to "no internet anywhere in the chain":
-
-1. **No offline proof of funds.** When the sender shows "₹500 sent," it's an IOU. If the account is empty when the packet reaches the backend, the settlement is `REJECTED` and the receiver has no recourse. Real UPI Lite solves this with a pre-funded hardware-backed wallet that gives cryptographic proof of balance offline.
-
-2. **Offline double-spend is possible.** A sender with ₹500 can inject a packet to Bob in basement A, walk to basement B, inject another to Carol. Whichever reaches the backend first wins; the other is `REJECTED`. Same root cause as #1.
-
-3. **Real Bluetooth is hard.** Background BLE on Android is throttled since Android 8; iOS peripheral mode is restricted. Reliable connections between strangers' phones without active apps is genuinely difficult. This demo skips the problem entirely by simulating the mesh in software.
-
-4. **Privacy / metadata.** A stranger can't read your transaction, but they know they're carrying one. In production this would require regulatory disclosure and clarity on device-seizure liability.
-
-Calling this **"mesh-routed deferred settlement"** rather than "real-time offline UPI" is the more accurate and defensible pitch.
+1. **Initial Dashboard** — 8 devices render, accounts load, no console errors
+2. **Normal Payment** — Alice → Bob ₹500: Inject → Gossip (4 hops) → Bridge → Settlement → balances update → transaction appears
+3. **Mesh/Gossip** — Packet moves correctly along topology, TTL decrements, activity logged
+4. **Duplicate Ingestion** — Frontend `uploadedPacketIds` prevents duplicate bridge upload
+5. **Reset Mesh** — Frontend mesh resets (packets=0, activity cleared), backend state preserved
+6. **Second Payment** — Uses current backend balances (Alice 4700→4500, Bob 3300→3500)
+7. **Insufficient Balance** — ₹999999 rejected, balances unchanged
+8. **Invalid Amounts** — ₹0 and negative blocked by frontend validation
+9. **Duplicate Clicks** — `useState` inject lock prevents double `/api/demo/send`
+10. **Page Refresh** — Backend state correct; Zustand starts clean (only devices+topology persist)
+11. **Console Errors** — None critical
+12. **API Direct Sanity** — Server state matches UI
+13. **Crypto/Security** — PIN hashed client-side, ciphertext opaque, backend decrypts
+14. **State Boundary** — Zustand/TanStack Query separation clean
 
 ---
 
-## Troubleshooting
+## Limitations (Honest)
 
-| Problem | Fix |
-|---|---|
-| `java: command not found` | Install JDK 17+. Windows: `winget install EclipseAdoptium.Temurin.17.JDK` |
-| Port 8080 in use | Change `server.port` in `application.properties` |
-| First run hangs | Downloading Maven + deps (~90 MB). Wait 2–3 min; subsequent starts are ~5 s |
-| `mvnw.cmd not recognized` on PowerShell | Prefix with `.\` → `.\mvnw.cmd spring-boot:run` |
-| Concurrency test flakes | Timing-sensitive. Run 3× — consistent failure means file an issue with the output |
+These are **not implementation bugs** — they're inherent to "no internet anywhere in the chain":
 
----
+1. **No offline proof of funds** — When sender shows "₹500 sent," it's an IOU. If the account is empty when the packet reaches the backend, settlement is `REJECTED` and the receiver has no recourse. Real UPI Lite solves this with a pre-funded hardware-backed wallet giving cryptographic proof of balance offline.
 
-## Acknowledgements
-Original codebase used with the author's permission. 
-Studied, documented, and extended with UI improvements by me.
+2. **Offline double-spend is possible** — A sender with ₹500 can inject a packet to Bob in basement A, walk to basement B, inject another to Carol. Whichever reaches the backend first wins; the other is `REJECTED`.
+
+3. **Real Bluetooth is hard** — Background BLE on Android is throttled since Android 8; iOS peripheral mode is restricted. Reliable connections between strangers' phones without active apps is genuinely difficult. This demo simulates the mesh in software.
+
+4. **Privacy / metadata** — A stranger can't read your transaction, but they know they're carrying one. Production would require regulatory disclosure and clarity on device-seizure liability.
+
+**Calling this "mesh-routed deferred settlement" rather than "real-time offline UPI" is the more accurate and defensible pitch.**
 
 ---
 
-*MIT License.*
+## License
+
+MIT License.
