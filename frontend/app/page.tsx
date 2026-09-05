@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Globe } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui';
 import { MeshDevices } from '@/components/mesh';
@@ -9,9 +9,10 @@ import { DemoFlow } from '@/components/payment';
 import { TransactionLedger } from '@/components/transactions';
 import { ActivityLog } from '@/components/activity';
 import { PaymentForm } from '@/types';
-import { initialPaymentForm, GOSSIP_PATH } from '@/lib/mockData';
+import { initialPaymentForm } from '@/lib/mockData';
 import { hashPin } from '@/lib/utils/crypto';
-import { useDevices, useActivity, useMeshActions, useMeshStore, useUploadedPacketIds } from '@/lib/store/meshStore';
+import { MeshPacket } from '@/api/types';
+import { useDevices, useActivity, useMeshActions, useMeshStore } from '@/lib/store/meshStore';
 import { useAccounts, useTransactions } from '@/lib/query/hooks';
 import { useSendDemoPayment, useIngestPacket } from '@/lib/query/hooks';
 
@@ -26,12 +27,14 @@ export default function Dashboard() {
 
   const devices = useDevices();
   const activity = useActivity();
-  const uploadedPacketIds = useUploadedPacketIds();
   const { 
     resetMesh, 
     addActivity, 
     markPacketUploaded, 
-    clearUploadedPackets 
+    clearUploadedPackets,
+    startConnectivitySimulator,
+    stopConnectivitySimulator,
+    get4GStatus,
   } = useMeshActions();
 
   const { data: backendAccounts, isLoading: accountsLoading, error: accountsError } = useAccounts();
@@ -66,6 +69,11 @@ export default function Dashboard() {
   const isInjecting = sendDemoPaymentMutation.isPending;
   const isUploading = ingestPacketMutation.isPending;
   const isDisabled = isGossipRunning || isInjecting || isUploading || injectLock;
+
+  useEffect(() => {
+    startConnectivitySimulator();
+    return () => stopConnectivitySimulator();
+  }, [startConnectivitySimulator, stopConnectivitySimulator]);
 
   const handleFormChange = useCallback((field: keyof PaymentForm, value: string) => {
     setPaymentForm((prev) => ({ ...prev, [field]: value }));
@@ -102,40 +110,51 @@ export default function Dashboard() {
     setStage('gossip');
     addActivity('Gossip round started');
 
-    const runStep = () => {
-      const hasMore = useMeshStore.getState().gossipStep();
-      if (hasMore && isGossipRunning) {
-        setTimeout(runStep, 300);
-      } else {
-        setIsGossipRunning(false);
-        if (hasMore === false) {
-          setStage('bridge');
-        }
-      }
-    };
-
-    runStep();
+    const hasMore = useMeshStore.getState().gossipFullCycle();
+    
+    setIsGossipRunning(false);
+    if (!hasMore) {
+      setStage('bridge');
+    }
   }, [isGossipRunning, addActivity]);
 
   const handleBridgeUpload = useCallback(() => {
-    const { getPackets } = useMeshStore.getState();
-    const bridgePackets = getPackets('phone-bridge');
+    const { getPackets, devices, uploadedPacketIds } = useMeshStore.getState();
+    const fourGStatus = get4GStatus();
     
-    const newPackets = bridgePackets.filter((p) => !uploadedPacketIds.includes(p.packetId));
+    if (!fourGStatus.hasAny) {
+      addActivity('No 4G-connected device available for bridge upload');
+      return;
+    }
     
-    if (newPackets.length === 0) return;
-
+    const packetsToUpload: { packet: MeshPacket; bridgeDeviceId: string }[] = [];
+    
+    for (const device of devices) {
+      if (!device.has4G) continue;
+      const devicePackets = getPackets(device.id);
+      for (const packet of devicePackets) {
+        if (!uploadedPacketIds.includes(packet.packetId)) {
+          packetsToUpload.push({ packet, bridgeDeviceId: device.id });
+        }
+      }
+    }
+    
+    if (packetsToUpload.length === 0) {
+      addActivity('No new packets at 4G devices to upload');
+      return;
+    }
+    
     setStage('bridge');
-
-    newPackets.forEach((packet) => {
+    
+    packetsToUpload.forEach(({ packet, bridgeDeviceId }) => {
       ingestPacketMutation.mutate({
         packet,
-        bridgeNodeId: 'phone-bridge',
-        hopCount: GOSSIP_PATH.length - 1,
+        bridgeNodeId: bridgeDeviceId,
+        hopCount: 5 - packet.ttl,
       });
       markPacketUploaded(packet.packetId);
     });
-  }, [ingestPacketMutation, uploadedPacketIds, markPacketUploaded]);
+  }, [ingestPacketMutation, markPacketUploaded, addActivity, get4GStatus]);
 
   const handleReset = useCallback(() => {
     resetMesh();

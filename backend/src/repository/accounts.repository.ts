@@ -18,6 +18,22 @@ const accounts : Account[] = [
     createdAt: new Date(),
     updatedAt: new Date(),
   },
+  {
+    id: 3,
+    name: "Carol",
+    vpa: "carol@upi",
+    balance: 4000,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 4,
+    name: "Dave",
+    vpa: "dave@upi",
+    balance: 3500,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
 ];
 
 export const accountsRepository = {

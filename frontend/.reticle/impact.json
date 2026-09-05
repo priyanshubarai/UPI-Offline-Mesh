@@ -7,7 +7,7 @@
     "unknown": 12,
     "refusals": 0,
     "marks": 0,
-    "sessions": 10,
+    "sessions": 16,
     "tokensReturned": 67911,
     "drivingMs": 121712
   },
@@ -37,7 +37,7 @@
         "unknown": 12,
         "refusals": 0,
         "marks": 0,
-        "sessions": 7,
+        "sessions": 13,
         "tokensReturned": 61400,
         "drivingMs": 107984
       }
