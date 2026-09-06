@@ -408,46 +408,103 @@ upi-offline-mesh/
 ```
 
 ---
-
-## Running the Project
-
-### Prerequisites
-- Node.js 20+ (for Next.js 16)
-- pnpm 10+ (`corepack enable && corepack prepare pnpm@latest --activate`)
-
-### Start Everything
-
-```bash
-# Terminal 1 — Backend (port 5000)
-cd backend
-pnpm install
-pnpm dev          # tsx watch src/app.ts
-
-# Terminal 2 — Frontend (port 3000)
-cd frontend
-pnpm install
-pnpm dev          # next dev
-```
-
-Open **http://localhost:3000** — the dashboard loads, fetches accounts from `http://localhost:5000/api`, and is ready for the demo flow.
-
-### Quality Gates
-
-```bash
-# Frontend
-cd frontend
-pnpm exec tsc --noEmit   # TypeScript
-pnpm run lint            # ESLint
-pnpm run build           # Next.js production build
-
-# Backend
-cd backend
-pnpm exec tsc --noEmit   # TypeScript
-pnpm run lint            # ESLint
-pnpm run build           # tsc → dist/
-```
-
----
+ 
+ ## Running the Project
+ 
+ ### Prerequisites
+ - Node.js 20+ (for Next.js 16)
+ - pnpm 10+ (`corepack enable && corepack prepare pnpm@latest --activate`)
+ 
+ ### Development (Local)
+ 
+ ```bash
+ # Terminal 1 — Backend (port 5000)
+ cd backend
+ pnpm install
+ pnpm dev          # tsx watch src/app.ts
+ 
+ # Terminal 2 — Frontend (port 3000)
+ cd frontend
+ pnpm install
+ pnpm dev          # next dev
+ ```
+ 
+ Open **http://localhost:3000** — the dashboard loads, fetches accounts from `http://localhost:5000/api`, and is ready for the demo flow.
+ 
+ ### Production Deployment
+ 
+ #### Environment Variables
+ 
+ **Backend** (`backend/.env`):
+ ```bash
+ PORT=5000
+ NODE_ENV=production
+ DATABASE_URL=<your-neon-or-postgres-url>
+ CORS_ORIGIN=https://your-frontend-domain.com
+ RSA_PRIVATE_KEY_PATH=/secure/path/to/private.pem
+ RSA_PUBLIC_KEY_PATH=/secure/path/to/public.pem
+ ```
+ 
+ **Frontend** (`frontend/.env`):
+ ```bash
+ NEXT_PUBLIC_API_BASE_URL=https://your-backend-domain.com/api
+ ```
+ 
+ #### Key Management
+ - **Never commit production RSA keys to Git**
+ - Production private/public keys must be mounted at runtime (e.g., Kubernetes secrets, Docker secrets, AWS Secrets Manager, HashiCorp Vault)
+ - The application loads keys from `RSA_PRIVATE_KEY_PATH` and `RSA_PUBLIC_KEY_PATH` environment variables
+ - For local development, keys in `backend/keys/` are used (gitignored)
+ 
+ #### Build & Start
+ 
+ ```bash
+ # Backend
+ cd backend
+ pnpm install --frozen-lockfile
+ pnpm run build    # tsc → dist/
+ pnpm run start    # node dist/app.js
+ 
+ # Frontend
+ cd frontend
+ pnpm install --frozen-lockfile
+ pnpm run build    # next build
+ pnpm run start    # next start
+ ```
+ 
+ #### CORS Configuration
+ - Set `CORS_ORIGIN` to your production frontend origin (e.g., `https://app.example.com`)
+ - For multiple origins, use comma-separated values: `https://app.example.com,https://admin.example.com`
+ - Development defaults to `false` (blocked) — configure via `.env` locally if needed
+ 
+ #### Health Check
+ - `GET /health` returns `{ "status": "ok" }` — suitable for load balancer / k8s liveness probe
+ 
+ #### Process Management
+ - Use PM2, systemd, or equivalent for production process management
+ - Example PM2: `pm2 start dist/app.js --name upi-mesh-backend`
+ 
+ #### Reverse Proxy
+ - Terminate TLS at Nginx/Traefik/Cloudflare
+ - Proxy `api/*` to backend, `/` to frontend
+ 
+ ### Quality Gates
+ 
+ ```bash
+ # Frontend
+ cd frontend
+ pnpm exec tsc --noEmit   # TypeScript
+ pnpm run lint            # ESLint
+ pnpm run build           # Next.js production build
+ 
+ # Backend
+ cd backend
+ pnpm exec tsc --noEmit   # TypeScript
+ pnpm run lint            # ESLint (source only)
+ pnpm run build           # tsc → dist/
+ ```
+ 
+ ---
 
 ## Testing / Verification
 

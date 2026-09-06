@@ -26,7 +26,6 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
-    "carbonsync-backend": "link:",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "drizzle-orm": "^0.45.2",

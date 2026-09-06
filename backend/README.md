@@ -651,13 +651,15 @@ class ApiError extends Error {
 
 ## Running the Backend
 
+### Development (Local)
+
 ```bash
 cd backend
 pnpm install          # Installs dependencies
 pnpm dev              # tsx watch src/app.ts (port 5000, auto-reload)
 pnpm build            # tsc → dist/
 pnpm start            # node dist/app.js
-pnpm run lint         # ESLint
+pnpm run lint         # ESLint (source files)
 pnpm exec tsc --noEmit # TypeScript type check
 ```
 
@@ -666,11 +668,62 @@ pnpm exec tsc --noEmit # TypeScript type check
 PORT=5000
 NODE_ENV=development
 # DATABASE_URL=postgresql://...  # For Drizzle/PostgreSQL
-# RSA_PRIVATE_KEY=...            # Alternative to keys/private.pem
-# RSA_PUBLIC_KEY=...             # Alternative to keys/public.pem
+# RSA_PRIVATE_KEY_PATH=...       # Alternative to keys/private.pem
+# RSA_PUBLIC_KEY_PATH=...        # Alternative to keys/public.pem
 ```
 
-### Drizzle Commands (for PostgreSQL)
+### Production Deployment
+
+#### Environment Variables
+
+**Required:**
+```bash
+# .env.production
+PORT=5000
+NODE_ENV=production
+DATABASE_URL=<your-neon-or-postgres-url>
+CORS_ORIGIN=https://your-frontend-domain.com
+RSA_PRIVATE_KEY_PATH=/secure/path/to/private.pem
+RSA_PUBLIC_KEY_PATH=/secure/path/to/public.pem
+```
+
+**Key Management:**
+- **Never commit production RSA keys to Git**
+- Production keys must be mounted at runtime (Kubernetes secrets, Docker secrets, AWS Secrets Manager, HashiCorp Vault, etc.)
+- The application loads keys from `RSA_PRIVATE_KEY_PATH` and `RSA_PUBLIC_KEY_PATH` environment variables
+- For local development, keys in `backend/keys/` are used (gitignored)
+
+#### Build & Start
+
+```bash
+cd backend
+pnpm install --frozen-lockfile
+pnpm run build    # tsc → dist/
+pnpm run start    # node dist/app.js
+```
+
+#### CORS Configuration
+
+- Set `CORS_ORIGIN` to your production frontend origin (e.g., `https://app.example.com`)
+- For multiple origins, use comma-separated values: `https://app.example.com,https://admin.example.com`
+- Development defaults to `false` (blocked) — configure via `.env` locally if needed
+
+#### Health Check
+
+- `GET /health` returns `{ "status": "ok" }` — suitable for load balancer / k8s liveness probe
+
+#### Process Management
+
+- Use PM2, systemd, or equivalent for production process management
+- Example PM2: `pm2 start dist/app.js --name upi-mesh-backend`
+
+#### Reverse Proxy
+
+- Terminate TLS at Nginx/Traefik/Cloudflare
+- Proxy `/api/*` to backend
+
+#### Drizzle Commands (for PostgreSQL)
+
 ```bash
 pnpm db:generate   # Generate migrations
 pnpm db:push       # Push schema to DB

@@ -13,7 +13,7 @@ export class SettlementService {
         // Validate transaction instructions.
         const senderVpa = paymentInstruction.senderVpa;
         if (!senderVpa) {
-            console.log("No sender ID");
+            if (process.env.NODE_ENV !== "production") console.log("No sender ID");
             return {
                 outcome: "INVALID",
                 packetHash,
@@ -23,7 +23,7 @@ export class SettlementService {
         }
         const receiverVpa = paymentInstruction.receiverVpa;
         if (!receiverVpa) {
-            console.log("No receiver ID");
+            if (process.env.NODE_ENV !== "production") console.log("No receiver ID");
             return {
                 outcome: "INVALID",
                 packetHash,
@@ -33,7 +33,7 @@ export class SettlementService {
         }
         const amount = paymentInstruction.amount;
         if (amount <= 0) {
-            console.log("No amount!");
+            if (process.env.NODE_ENV !== "production") console.log("No amount!");
             return {
                 outcome: "INVALID",
                 packetHash,
@@ -45,7 +45,7 @@ export class SettlementService {
         //get sender
         const sender: Account = AccountService.getAccountByVpa(senderVpa);
         if (!sender) {
-            console.log("No sender account found");
+            if (process.env.NODE_ENV !== "production") console.log("No sender account found");
             return {
                 outcome: "INVALID",
                 packetHash,
@@ -57,7 +57,7 @@ export class SettlementService {
         //get receiver
         const receiver: Account = AccountService.getAccountByVpa(receiverVpa);
         if (!receiver) {
-            console.log("No receiver account found");
+            if (process.env.NODE_ENV !== "production") console.log("No receiver account found");
             return {
                 outcome: "INVALID",
                 packetHash,
@@ -69,9 +69,11 @@ export class SettlementService {
 
         //check sender balance;
         if (sender.balance < amount) {
-            console.warn(
+            if (process.env.NODE_ENV !== "production") {
+              console.warn(
                 `Insufficient balance: ${sender.vpa} has ₹${sender.balance}, tried to send ₹${amount}`
-            );
+              );
+            }
             return {
                 outcome: "INVALID",
                 packetHash,
@@ -105,9 +107,9 @@ export class SettlementService {
 
         //save transaction
         const savedTransaction = transactionRepository.save(tx);
-        console.log(
-            `SETTLED ₹${amount} from ${sender.vpa} to ${receiver.vpa}`
-        );
+        if (process.env.NODE_ENV !== "production") {
+          console.log(`SETTLED ₹${amount} from ${sender.vpa} to ${receiver.vpa}`);
+        }
 
         return savedTransaction;
     }

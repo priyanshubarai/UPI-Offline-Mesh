@@ -3,22 +3,16 @@ import dotenv from "dotenv";
 import morgan from "morgan";
 import helmet from "helmet";
 import slowDown from "express-slow-down";
-// import { neon } from '@neondatabase/serverless';
-// import { drizzle } from 'drizzle-orm/neon-http';
-import cors from 'cors';
+import cors from "cors";
 import router from "./router/main.route.js";
 
 dotenv.config();
 
-// const sql = neon(process.env.DATABASE_URL!);
-// const db = drizzle({ client: sql });
-
-
 const limiter = slowDown({
-  windowMs: 15 * 60 * 1000, // 5 minutes
-  delayAfter: 10, // allow 10 requests per `windowMs` (5 minutes) without slowing them down
-  delayMs: (hits) => hits * 200, // add 200 ms of delay to every request after the 10th
-  maxDelayMs: 5000, // max global delay of 5 seconds
+  windowMs: 15 * 60 * 1000,
+  delayAfter: 10,
+  delayMs: (hits) => hits * 200,
+  maxDelayMs: 5000,
 });
 
 const port = process.env.PORT || 5000;
@@ -44,30 +38,30 @@ app.use(
   }),
 );
 
+const corsOrigin = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(",").map((o) => o.trim())
+  : false;
+
 const corsOptions = {
-  origin: true,
-  // optionsSuccessStatus: 200 // some legacy browsers (IE11, various SmartTVs) choke on 204
-}
+  origin: corsOrigin,
+  optionsSuccessStatus: 200,
+};
 app.use(cors(corsOptions));
-app.use(morgan("dev"));
+
+const morganFormat = process.env.NODE_ENV === "production" ? "combined" : "dev";
+app.use(morgan(morganFormat));
 app.use(express.json());
 
 app.use("/api", limiter, router);
 app.all("/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "OK",
-    data: {
-      status: "healthy",
-      timestamp: new Date().toISOString(),
-    },
-  });
+  res.status(200).json({ status: "ok" });
 });
 
-app
-  .listen(port, () => {
+app.listen(port, () => {
+  if (process.env.NODE_ENV !== "production") {
     console.log(`SERVER AT ${port}`);
-  });
+  }
+});
 
 
   

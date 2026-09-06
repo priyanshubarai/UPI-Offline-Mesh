@@ -32,7 +32,7 @@ export class IngestService {
     try {
       paymentInstruction = crypto.decrypt(packet.ciphertext);
       if (!paymentInstruction) {
-        console.log("No payment Instruction!");
+        if (process.env.NODE_ENV !== "production") console.log("No payment Instruction!");
         return {
           outcome: "INVALID",
           packetHash,
@@ -52,7 +52,7 @@ export class IngestService {
     //Freshness Check (for replay attack protection)
     const ageSeconds = Math.floor((Date.now() - paymentInstruction.signedAt) / 1000);
     if (ageSeconds > IngestService.maxAgeSeconds) {
-      console.log("Stale packet");
+      if (process.env.NODE_ENV !== "production") console.log("Stale packet");
       return {
         outcome: "INVALID",
         packetHash,
@@ -61,7 +61,7 @@ export class IngestService {
       };
     }
     if (ageSeconds < -300) {
-      console.log("future dated packet");
+      if (process.env.NODE_ENV !== "production") console.log("future dated packet");
       return {
         outcome: "INVALID",
         packetHash,

@@ -546,6 +546,8 @@ Verified flow (per `PHASE_F_QA_REPORT.md`):
 
 ## Running the Frontend
 
+### Development (Local)
+
 ```bash
 cd frontend
 pnpm install          # Installs dependencies
@@ -561,12 +563,42 @@ pnpm exec tsc --noEmit # TypeScript type check
 NEXT_PUBLIC_API_BASE_URL=http://localhost:5000/api
 ```
 
-**Reticle (Dev Verification):**
+### Production Deployment
+
+#### Environment Variables
+
+**Required:**
+```bash
+# .env.production
+NEXT_PUBLIC_API_BASE_URL=https://your-backend-domain.com/api
+```
+
+**Note:** `NEXT_PUBLIC_` prefix means this value is embedded in the client bundle. Do not put secrets here.
+
+#### Build & Start
+
+```bash
+cd frontend
+pnpm install --frozen-lockfile
+pnpm run build        # Next.js production build (includes tsc type check)
+pnpm run start        # Next.js production server (port 3000 by default)
+```
+
+#### Reverse Proxy
+
+- Terminate TLS at Nginx/Traefik/Cloudflare
+- Proxy `/` to Next.js production server
+- Proxy `/api` to backend (or configure Next.js rewrites for `/api`)
+
+#### Reticle (Dev Verification)
+
 ```bash
 # Requires Reticle daemon running
 npx @reticlehq/server
 # Then open http://localhost:3000 — ReticleDev auto-connects
 ```
+
+**Note:** Reticle is automatically excluded from production builds via `next.config.ts` conditional.
 
 ---
 

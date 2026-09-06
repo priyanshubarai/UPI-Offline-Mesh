@@ -5,4 +5,6 @@ const nextConfig: NextConfig = {
   /* config options here */
 };
 
-export default withReticle(nextConfig);
+const isDevelopment = process.env.NODE_ENV === "development";
+
+export default isDevelopment ? withReticle(nextConfig) : nextConfig;

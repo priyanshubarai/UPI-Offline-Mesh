@@ -214,6 +214,15 @@ export class Crypto {
     return paymentInstruction;
   }
 
+  private getKeyPath(filename: string): string {
+    const envVar = filename === "private.pem" ? "RSA_PRIVATE_KEY_PATH" : "RSA_PUBLIC_KEY_PATH";
+    const envPath = process.env[envVar];
+    if (envPath) {
+      return envPath;
+    }
+    return path.resolve(process.cwd(), "keys", filename);
+  }
+
   /**
    * Load RSA keys from the keys directory.
    *
@@ -224,14 +233,10 @@ export class Crypto {
    *     private.pem
    *     public.pem
    *
-   * Adjust KEY_DIRECTORY if your project uses another location.
+   * Can be overridden via RSA_PRIVATE_KEY_PATH and RSA_PUBLIC_KEY_PATH environment variables.
    */
   private loadKey(filename: string): string {
-    const keyPath = path.resolve(
-      process.cwd(),
-      "keys",
-      filename,
-    );
+    const keyPath = this.getKeyPath(filename);
 
     if (!fs.existsSync(keyPath)) {
       throw new Error(`RSA key not found: ${keyPath}`);

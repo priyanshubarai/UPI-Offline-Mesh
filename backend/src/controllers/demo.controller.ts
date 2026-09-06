@@ -24,7 +24,7 @@ export const demoController = async (req: Request, res: Response)=>{
         return res.status(200).json(packet);
 
     } catch (error) {
-        console.error("Error creating packet:", error);
+        if (process.env.NODE_ENV !== "production") console.error("Error creating packet:", error);
         return res.status(500).json({ error: "Failed to create packet" });
 
     }
